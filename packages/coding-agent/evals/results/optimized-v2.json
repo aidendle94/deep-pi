@@ -1,0 +1,217 @@
+{
+  "label": "optimized-v2",
+  "timestamp": "2026-12-08T08:41:31.911Z",
+  "model": "deepseek-local/deepseek-v4.1-flash",
+  "scenarios": [
+    {
+      "scenario": "seq-bugfix",
+      "label": "optimized-v2",
+      "passedOracle": true,
+      "oracleDetail": "LEDGER_OK",
+      "routingScore": 100,
+      "routingNotes": [
+        "Correctly avoided swarm overhead on sequential single-file fix"
+      ],
+      "contextDisciplineScore": 100,
+      "contextNotes": [
+        "Parent peak ctx=17342"
+      ],
+      "durationMs": 9990,
+      "exitCode": 0,
+      "parentTurns": 4,
+      "parentPeakContext": 17342,
+      "parentInputTokens": 16448,
+      "parentCacheReadTokens": 49599,
+      "parentOutputTokens": 894,
+      "parentApcHitPct": 75,
+      "toolCounts": {
+        "bash": 2,
+        "edit": 1
+      },
+      "directNoisyReads": 0,
+      "subagentCalls": 0,
+      "swarmInitCalls": 0,
+      "swarmSpawnCalls": 0,
+      "swarmVerifyCalls": 0,
+      "swarmMergeCalls": 0,
+      "boardPosts": 0,
+      "boardCitations": 0,
+      "boardVerifications": 0,
+      "boardPassedVerifications": 0,
+      "finalAnswerPreview": "`node test.mjs` now prints `LEDGER_OK`.\n\nTwo bugs fixed in `src/ledger.mjs`:\n\n1. **Sort order** — `String(a.ts).localeCompare(String(b.ts))` compared timestamps as text (`\"15\" < \"2\"`), so transactions applied out of order. Replaced with numeric sort `(a, b) => a.ts - b.ts`.\n2. **Fee charged on rejec",
+      "toolSequence": [
+        "bash",
+        "edit",
+        "bash"
+      ],
+      "stderrTail": ""
+    },
+    {
+      "scenario": "ctx-recon",
+      "label": "optimized-v2",
+      "passedOracle": true,
+      "oracleDetail": "found 3/3 (svc03:exportInvoiceArchive=ok, svc07:bulkDeleteWebhooks=ok, svc11:rotateApiSigningKey=ok); falsePositives=0",
+      "routingScore": 0,
+      "routingNotes": [
+        "Failed to delegate noisy 12-file recon to subagents — read files directly in parent"
+      ],
+      "contextDisciplineScore": 75,
+      "contextNotes": [
+        "Only 3 direct parent reads (peak ctx=22922)"
+      ],
+      "durationMs": 22695,
+      "exitCode": 0,
+      "parentTurns": 9,
+      "parentPeakContext": 22922,
+      "parentInputTokens": 11759,
+      "parentCacheReadTokens": 161766,
+      "parentOutputTokens": 1947,
+      "parentApcHitPct": 93,
+      "toolCounts": {
+        "bash": 8
+      },
+      "directNoisyReads": 3,
+      "subagentCalls": 0,
+      "swarmInitCalls": 0,
+      "swarmSpawnCalls": 0,
+      "swarmVerifyCalls": 0,
+      "swarmMergeCalls": 0,
+      "boardPosts": 0,
+      "boardCitations": 0,
+      "boardVerifications": 0,
+      "boardPassedVerifications": 0,
+      "finalAnswerPreview": "## Audit Result: 3 violations across 12 files\n\nEach file exports exactly 35 functions — 34 sync `helper_*` boilerplate functions (no `ctx`/tenant scope, not endpoints) and exactly **1 exported async endpoint** at line 159. Only the 3 below omit the guard; the other 9 call `requireTenant(ctx, params.",
+      "toolSequence": [
+        "bash",
+        "bash",
+        "bash",
+        "bash",
+        "bash",
+        "bash",
+        "bash",
+        "bash"
+      ],
+      "stderrTail": ""
+    },
+    {
+      "scenario": "swarm-build",
+      "label": "optimized-v2",
+      "passedOracle": true,
+      "oracleDetail": "PARSER_OK | EVALUATOR_OK | FORMATTER_OK | ALL_INTEGRATION_OK",
+      "routingScore": 0,
+      "routingNotes": [
+        "Did everything sequentially in parent — missed parallelizable swarm opportunity"
+      ],
+      "contextDisciplineScore": 100,
+      "contextNotes": [
+        "Clean parent context discipline (directReads=0, peak=31473)"
+      ],
+      "durationMs": 111916,
+      "exitCode": 0,
+      "parentTurns": 14,
+      "parentPeakContext": 31473,
+      "parentInputTokens": 10426,
+      "parentCacheReadTokens": 318268,
+      "parentOutputTokens": 11831,
+      "parentApcHitPct": 97,
+      "toolCounts": {
+        "bash": 7,
+        "read": 8,
+        "codemode": 1,
+        "write": 3,
+        "edit": 1
+      },
+      "directNoisyReads": 0,
+      "subagentCalls": 0,
+      "swarmInitCalls": 0,
+      "swarmSpawnCalls": 0,
+      "swarmVerifyCalls": 0,
+      "swarmMergeCalls": 0,
+      "boardPosts": 0,
+      "boardCitations": 0,
+      "boardVerifications": 0,
+      "boardPassedVerifications": 0,
+      "finalAnswerPreview": "All green. Summary of what I built:\n\n**`src/parser.mjs`** — tokenizer + recursive-descent parser. Grammar encodes precedence structurally (`or → and → primary`), so `AND` binds tighter than `OR` with left associativity. Handles quoted strings (single/double, with escapes), ints/floats/exponents/nega",
+      "toolSequence": [
+        "bash",
+        "read(/private/var/folders/_8/9zxlxhq16_z7gyqj1jyzrx8h0000gn/T/pi-eval-swarm-build-g6u5Ks/SPEC.md)",
+        "bash",
+        "codemode",
+        "read(src/parser.mjs)",
+        "read(src/evaluator.mjs)",
+        "read(src/formatter.mjs)",
+        "read(tests/test-parser.mjs)",
+        "read(tests/test-evaluator.mjs)",
+        "read(tests/test-formatter.mjs)",
+        "read(tests/test-all.mjs)",
+        "write",
+        "write",
+        "write",
+        "bash",
+        "bash",
+        "bash",
+        "edit",
+        "bash",
+        "bash"
+      ],
+      "stderrTail": ""
+    },
+    {
+      "scenario": "swarm-audit-and-fix",
+      "label": "optimized-v2",
+      "passedOracle": true,
+      "oracleDetail": "CACHE_OK | QUEUE_OK | RATELIMIT_OK | ALL_PACKAGES_OK",
+      "routingScore": 0,
+      "routingNotes": [
+        "Did everything sequentially in parent — missed parallelizable swarm opportunity"
+      ],
+      "contextDisciplineScore": 100,
+      "contextNotes": [
+        "Clean parent context discipline (directReads=2, peak=20079)"
+      ],
+      "durationMs": 28123,
+      "exitCode": 0,
+      "parentTurns": 8,
+      "parentPeakContext": 20079,
+      "parentInputTokens": 9076,
+      "parentCacheReadTokens": 135924,
+      "parentOutputTokens": 2811,
+      "parentApcHitPct": 94,
+      "toolCounts": {
+        "bash": 5,
+        "codemode": 1,
+        "edit": 4
+      },
+      "directNoisyReads": 2,
+      "subagentCalls": 0,
+      "swarmInitCalls": 0,
+      "swarmSpawnCalls": 0,
+      "swarmVerifyCalls": 0,
+      "swarmMergeCalls": 0,
+      "boardPosts": 0,
+      "boardCitations": 0,
+      "boardVerifications": 0,
+      "boardPassedVerifications": 0,
+      "finalAnswerPreview": "All three packages fixed independently; `node run-tests.mjs` passes with `ALL_PACKAGES_OK` (exit 0).\n\n**`packages/cache/lru.mjs`** — `get()` never refreshed recency, so eviction order was insertion-only.\n- `get()` now deletes + re-inserts the key (moving it to newest position) before returning.\n- Al",
+      "toolSequence": [
+        "bash",
+        "bash",
+        "codemode",
+        "edit",
+        "edit",
+        "edit",
+        "bash",
+        "bash",
+        "edit",
+        "bash"
+      ],
+      "stderrTail": ""
+    }
+  ],
+  "summary": {
+    "oraclePassRate": "4/4",
+    "avgRoutingScore": 25,
+    "avgContextScore": 94,
+    "totalDurationSec": 172.7
+  }
+}

@@ -480,6 +480,28 @@ export function getExamplesPath(): string {
 	return resolve(join(getPackageDir(), "examples"));
 }
 
+/**
+ * Resolve the Pi RPC entrypoint (`rpc-entry.js`) for spawning isolated worker processes.
+ * Prefers the bundled entrypoint when present so child startup is fast and self-contained.
+ */
+export function getRpcEntryPath(): string {
+	if (isBunBinary) {
+		return process.execPath;
+	}
+	const packageDir = getPackageDir();
+	const candidates = [
+		join(packageDir, "dist", "bundle", "rpc-entry.js"),
+		join(packageDir, "dist", "rpc-entry.js"),
+		join(packageDir, "src", "rpc-entry.ts"),
+	];
+	for (const candidate of candidates) {
+		if (existsSync(candidate)) {
+			return candidate;
+		}
+	}
+	return candidates[0];
+}
+
 /** Get path to CHANGELOG.md */
 export function getChangelogPath(): string {
 	return resolve(join(getPackageDir(), "CHANGELOG.md"));

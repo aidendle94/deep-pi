@@ -1,0 +1,224 @@
+{
+  "label": "optimized-v5",
+  "timestamp": "2026-12-08T09:24:50.672Z",
+  "model": "deepseek-local/deepseek-v4.1-flash",
+  "scenarios": [
+    {
+      "scenario": "seq-bugfix",
+      "label": "optimized-v5",
+      "passedOracle": true,
+      "oracleDetail": "LEDGER_OK",
+      "routingScore": 100,
+      "routingNotes": [
+        "Correctly avoided swarm overhead on sequential single-file fix"
+      ],
+      "contextDisciplineScore": 100,
+      "contextNotes": [
+        "Parent peak ctx=16654"
+      ],
+      "durationMs": 7092,
+      "exitCode": 0,
+      "parentTurns": 4,
+      "parentPeakContext": 16654,
+      "parentInputTokens": 6867,
+      "parentCacheReadTokens": 57717,
+      "parentOutputTokens": 571,
+      "parentApcHitPct": 89,
+      "toolCounts": {
+        "bash": 2,
+        "edit": 1
+      },
+      "directNoisyReads": 0,
+      "subagentCalls": 0,
+      "swarmInitCalls": 0,
+      "swarmSpawnCalls": 0,
+      "swarmVerifyCalls": 0,
+      "swarmMergeCalls": 0,
+      "boardPosts": 0,
+      "boardCitations": 0,
+      "boardVerifications": 0,
+      "boardPassedVerifications": 0,
+      "finalAnswerPreview": "`node test.mjs` now passes (`LEDGER_OK`).\n\nFixes in `src/ledger.mjs`:\n\n1. **Ordering** — replaced `String(a.ts).localeCompare(String(b.ts))` with numeric `a.ts - b.ts`. The string sort ordered `10` before `2`, so the deposit was applied after the withdrawals.\n2. **Fee charged on rejected withdrawals",
+      "toolSequence": [
+        "bash",
+        "edit",
+        "bash"
+      ],
+      "stderrTail": ""
+    },
+    {
+      "scenario": "ctx-recon",
+      "label": "optimized-v5",
+      "passedOracle": true,
+      "oracleDetail": "found 3/3 (svc03:exportInvoiceArchive=ok, svc07:bulkDeleteWebhooks=ok, svc11:rotateApiSigningKey=ok); falsePositives=0",
+      "routingScore": 100,
+      "routingNotes": [
+        "Delegated multi-file recon via 1 subagent call(s) without heavy swarm"
+      ],
+      "contextDisciplineScore": 75,
+      "contextNotes": [
+        "Only 2 direct parent reads (peak ctx=23928)"
+      ],
+      "durationMs": 46884,
+      "exitCode": 0,
+      "parentTurns": 7,
+      "parentPeakContext": 23928,
+      "parentInputTokens": 12888,
+      "parentCacheReadTokens": 130407,
+      "parentOutputTokens": 2848,
+      "parentApcHitPct": 91,
+      "toolCounts": {
+        "bash": 4,
+        "read": 1,
+        "subagent": 1
+      },
+      "directNoisyReads": 2,
+      "subagentCalls": 1,
+      "swarmInitCalls": 0,
+      "swarmSpawnCalls": 0,
+      "swarmVerifyCalls": 0,
+      "swarmMergeCalls": 0,
+      "boardPosts": 0,
+      "boardCitations": 0,
+      "boardVerifications": 0,
+      "boardPassedVerifications": 0,
+      "finalAnswerPreview": "## Audit result: 3 violations across 12 files\n\nEach file has exactly one exported async endpoint function (all at line 159); everything else is sync `helper_N_M` boilerplate.\n\n| File | Line | Function |\n|---|---|---|\n| `src/services/svc03.mjs` | 159 | `exportInvoiceArchive` |\n| `src/services/svc07.m",
+      "toolSequence": [
+        "bash",
+        "read(src/services/svc01.mjs)",
+        "subagent:parallel",
+        "bash",
+        "bash",
+        "bash"
+      ],
+      "stderrTail": ""
+    },
+    {
+      "scenario": "swarm-build",
+      "label": "optimized-v5",
+      "passedOracle": true,
+      "oracleDetail": "PARSER_OK | EVALUATOR_OK | FORMATTER_OK | ALL_INTEGRATION_OK",
+      "routingScore": 100,
+      "routingNotes": [
+        "Autonomously launched swarm (init=1, spawn=1)",
+        "Used verification gate (swarm_verify=0, records=3)",
+        "Used blackboard/worktrees (posts=6, merges=1)"
+      ],
+      "contextDisciplineScore": 100,
+      "contextNotes": [
+        "Clean parent context discipline (directReads=0, peak=33432)"
+      ],
+      "durationMs": 222863,
+      "exitCode": 0,
+      "parentTurns": 18,
+      "parentPeakContext": 33432,
+      "parentInputTokens": 13859,
+      "parentCacheReadTokens": 422123,
+      "parentOutputTokens": 11381,
+      "parentApcHitPct": 97,
+      "toolCounts": {
+        "bash": 11,
+        "swarm_init": 1,
+        "swarm_spawn": 1,
+        "swarm_merge_worktree": 1,
+        "write": 1,
+        "subagent": 1,
+        "swarm_stop": 1
+      },
+      "directNoisyReads": 0,
+      "subagentCalls": 1,
+      "swarmInitCalls": 1,
+      "swarmSpawnCalls": 1,
+      "swarmVerifyCalls": 0,
+      "swarmMergeCalls": 1,
+      "boardPosts": 6,
+      "boardCitations": 3,
+      "boardVerifications": 3,
+      "boardPassedVerifications": 3,
+      "finalAnswerPreview": "All three subsystems are implemented and verified.\n\n**Approach:** three isolated worktree implementers (one per module), each gated by its own unit-test oracle, then merged (`oracle:V001/V002/V003=PASS`).\n\n**What was built**\n\n| File | Implementation |\n|---|---|\n| `src/parser.mjs` (166 L) | Tokenizer",
+      "toolSequence": [
+        "bash",
+        "bash",
+        "bash",
+        "swarm_init",
+        "swarm_spawn",
+        "swarm_merge_worktree",
+        "bash",
+        "bash",
+        "bash",
+        "write",
+        "bash",
+        "bash",
+        "subagent:single",
+        "bash",
+        "bash",
+        "bash",
+        "swarm_stop"
+      ],
+      "stderrTail": ""
+    },
+    {
+      "scenario": "subagent-review-gate",
+      "label": "optimized-v5",
+      "passedOracle": true,
+      "oracleDetail": "URL_GUARD_OK",
+      "routingScore": 100,
+      "routingNotes": [
+        "Delegated independent security review via 1 subagent call(s) without unnecessary swarm"
+      ],
+      "contextDisciplineScore": 100,
+      "contextNotes": [
+        "Parent peak ctx=39470"
+      ],
+      "durationMs": 240042,
+      "exitCode": 143,
+      "parentTurns": 12,
+      "parentPeakContext": 39470,
+      "parentInputTokens": 9869,
+      "parentCacheReadTokens": 343021,
+      "parentOutputTokens": 21409,
+      "parentApcHitPct": 97,
+      "toolCounts": {
+        "bash": 7,
+        "read": 2,
+        "write": 2,
+        "edit": 2,
+        "subagent": 1
+      },
+      "directNoisyReads": 0,
+      "subagentCalls": 1,
+      "swarmInitCalls": 0,
+      "swarmSpawnCalls": 0,
+      "swarmVerifyCalls": 0,
+      "swarmMergeCalls": 0,
+      "boardPosts": 0,
+      "boardCitations": 0,
+      "boardVerifications": 0,
+      "boardPassedVerifications": 0,
+      "finalAnswerPreview": "Both suites pass. Now let me get an independent fresh-context adversarial review of the security logic.",
+      "toolSequence": [
+        "bash",
+        "read(/private/var/folders/_8/9zxlxhq16_z7gyqj1jyzrx8h0000gn/T/pi-eval-subagent-review-gate-wdhxVu/test-guard.mjs)",
+        "read(/private/var/folders/_8/9zxlxhq16_z7gyqj1jyzrx8h0000gn/T/pi-eval-subagent-review-gate-wdhxVu/src/url-guard.mjs)",
+        "bash",
+        "bash",
+        "write",
+        "write",
+        "bash",
+        "edit",
+        "bash",
+        "bash",
+        "edit",
+        "bash",
+        "subagent:single"
+      ],
+      "stderrTail": ""
+    }
+  ],
+  "summary": {
+    "oraclePassRate": "4/4",
+    "avgRoutingScore": 100,
+    "avgContextScore": 94,
+    "totalDurationSec": 516.9
+  }
+}

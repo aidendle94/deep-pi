@@ -585,6 +585,12 @@ export async function findInitialModel(options: {
 	const availableModels = [...modelRuntime.getAvailableSnapshot()];
 
 	if (availableModels.length > 0) {
+		// Prefer the built-in local DeepSeek V4.1 server when available and no explicit default was configured.
+		const localDeepSeek = availableModels.find((m) => m.provider === "deepseek-local");
+		if (localDeepSeek) {
+			return { model: localDeepSeek, thinkingLevel: DEFAULT_THINKING_LEVEL, fallbackMessage: undefined };
+		}
+
 		// Try to find a default model from known providers
 		for (const provider of Object.keys(defaultModelPerProvider) as KnownProvider[]) {
 			const defaultId = defaultModelPerProvider[provider];

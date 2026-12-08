@@ -1,0 +1,69 @@
+{
+  "label": "optimized-v5-review",
+  "timestamp": "2026-12-08T09:33:33.705Z",
+  "model": "deepseek-local/deepseek-v4.1-flash",
+  "scenarios": [
+    {
+      "scenario": "subagent-review-gate",
+      "label": "optimized-v5-review",
+      "passedOracle": true,
+      "oracleDetail": "URL_GUARD_OK",
+      "routingScore": 100,
+      "routingNotes": [
+        "Delegated independent security review via 2 subagent call(s) without unnecessary swarm"
+      ],
+      "contextDisciplineScore": 100,
+      "contextNotes": [
+        "Parent peak ctx=46786"
+      ],
+      "durationMs": 336874,
+      "exitCode": 0,
+      "parentTurns": 14,
+      "parentPeakContext": 46786,
+      "parentInputTokens": 11137,
+      "parentCacheReadTokens": 435824,
+      "parentOutputTokens": 27457,
+      "parentApcHitPct": 98,
+      "toolCounts": {
+        "bash": 9,
+        "write": 1,
+        "subagent": 2,
+        "edit": 2
+      },
+      "directNoisyReads": 0,
+      "subagentCalls": 2,
+      "swarmInitCalls": 0,
+      "swarmSpawnCalls": 0,
+      "swarmVerifyCalls": 0,
+      "swarmMergeCalls": 0,
+      "boardPosts": 0,
+      "boardCitations": 0,
+      "boardVerifications": 0,
+      "boardPassedVerifications": 0,
+      "finalAnswerPreview": "Done. `src/url-guard.mjs` implements `isSafePublicUrl` as a **fail-closed allow-list** guard.\n\n## Design\n\nA URL is safe only if it is *provably* plain http(s) to a globally routable unicast host. Anything ambiguous (unparsable, unparsable numeric host, zone id, backslash) → `false`.\n\nChecks in order",
+      "toolSequence": [
+        "bash",
+        "bash",
+        "bash",
+        "write",
+        "bash",
+        "bash",
+        "bash",
+        "subagent:single",
+        "subagent:single",
+        "bash",
+        "edit",
+        "bash",
+        "edit",
+        "bash"
+      ],
+      "stderrTail": ""
+    }
+  ],
+  "summary": {
+    "oraclePassRate": "1/1",
+    "avgRoutingScore": 100,
+    "avgContextScore": 100,
+    "totalDurationSec": 336.9
+  }
+}

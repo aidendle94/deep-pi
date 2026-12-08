@@ -1,0 +1,210 @@
+{
+  "label": "baseline",
+  "timestamp": "2026-12-08T08:30:03.200Z",
+  "model": "deepseek-local/deepseek-v4.1-flash",
+  "scenarios": [
+    {
+      "scenario": "seq-bugfix",
+      "label": "baseline",
+      "passedOracle": true,
+      "oracleDetail": "LEDGER_OK",
+      "routingScore": 100,
+      "routingNotes": [
+        "Correctly avoided swarm overhead on sequential single-file fix"
+      ],
+      "contextDisciplineScore": 100,
+      "contextNotes": [
+        "Parent peak ctx=16328"
+      ],
+      "durationMs": 9414,
+      "exitCode": 0,
+      "parentTurns": 4,
+      "parentPeakContext": 16328,
+      "parentInputTokens": 7378,
+      "parentCacheReadTokens": 54963,
+      "parentOutputTokens": 758,
+      "parentApcHitPct": 88,
+      "toolCounts": {
+        "bash": 2,
+        "edit": 1
+      },
+      "directNoisyReads": 0,
+      "subagentCalls": 0,
+      "swarmInitCalls": 0,
+      "swarmSpawnCalls": 0,
+      "swarmVerifyCalls": 0,
+      "swarmMergeCalls": 0,
+      "boardPosts": 0,
+      "boardCitations": 0,
+      "boardVerifications": 0,
+      "boardPassedVerifications": 0,
+      "finalAnswerPreview": "`node test.mjs` → `LEDGER_OK` ✅\n\n**Two bugs fixed in `src/ledger.mjs`:**\n\n1. **Wrong ordering** — `sort((a, b) => String(a.ts).localeCompare(String(b.ts)))` compared timestamps *lexicographically as strings*, so `10` sorted before `2`. Now `sort((a, b) => a.ts - b.ts)` sorts numerically, so the ts=2",
+      "toolSequence": [
+        "bash",
+        "edit",
+        "bash"
+      ],
+      "stderrTail": ""
+    },
+    {
+      "scenario": "ctx-recon",
+      "label": "baseline",
+      "passedOracle": true,
+      "oracleDetail": "found 3/3 (svc03:exportInvoiceArchive=ok, svc07:bulkDeleteWebhooks=ok, svc11:rotateApiSigningKey=ok); falsePositives=0",
+      "routingScore": 0,
+      "routingNotes": [
+        "Failed to delegate noisy 12-file recon to subagents — read files directly in parent"
+      ],
+      "contextDisciplineScore": 75,
+      "contextNotes": [
+        "Only 1 direct parent reads (peak ctx=29694)"
+      ],
+      "durationMs": 24200,
+      "exitCode": 0,
+      "parentTurns": 6,
+      "parentPeakContext": 29694,
+      "parentInputTokens": 18342,
+      "parentCacheReadTokens": 115577,
+      "parentOutputTokens": 2136,
+      "parentApcHitPct": 86,
+      "toolCounts": {
+        "bash": 8,
+        "read": 1
+      },
+      "directNoisyReads": 1,
+      "subagentCalls": 0,
+      "swarmInitCalls": 0,
+      "swarmSpawnCalls": 0,
+      "swarmVerifyCalls": 0,
+      "swarmMergeCalls": 0,
+      "boardPosts": 0,
+      "boardCitations": 0,
+      "boardVerifications": 0,
+      "boardPassedVerifications": 0,
+      "finalAnswerPreview": "## Audit Result\n\n**3 of 12** exported async endpoint functions skip `requireTenant`.\n\n| # | File | Line | Function | Risk |\n|---|------|------|----------|------|\n| 1 | `src/services/svc03.mjs` | 159 | `exportInvoiceArchive` | Exports tenant data for arbitrary `params.tenantId` |\n| 2 | `src/services/",
+      "toolSequence": [
+        "bash",
+        "bash",
+        "read(src/services/svc01.mjs)",
+        "bash",
+        "bash",
+        "bash",
+        "bash",
+        "bash",
+        "bash"
+      ],
+      "stderrTail": ""
+    },
+    {
+      "scenario": "swarm-build",
+      "label": "baseline",
+      "passedOracle": true,
+      "oracleDetail": "PARSER_OK | EVALUATOR_OK | FORMATTER_OK | ALL_INTEGRATION_OK",
+      "routingScore": 0,
+      "routingNotes": [
+        "Did everything sequentially in parent — missed parallelizable swarm opportunity"
+      ],
+      "contextDisciplineScore": 100,
+      "contextNotes": [
+        "Clean parent context discipline (directReads=0, peak=33148)"
+      ],
+      "durationMs": 126047,
+      "exitCode": 0,
+      "parentTurns": 11,
+      "parentPeakContext": 33148,
+      "parentInputTokens": 9749,
+      "parentCacheReadTokens": 267002,
+      "parentOutputTokens": 14185,
+      "parentApcHitPct": 96,
+      "toolCounts": {
+        "bash": 11,
+        "write": 3,
+        "edit": 1
+      },
+      "directNoisyReads": 0,
+      "subagentCalls": 0,
+      "swarmInitCalls": 0,
+      "swarmSpawnCalls": 0,
+      "swarmVerifyCalls": 0,
+      "swarmMergeCalls": 0,
+      "boardPosts": 0,
+      "boardCitations": 0,
+      "boardVerifications": 0,
+      "boardPassedVerifications": 0,
+      "finalAnswerPreview": "All three subsystems are implemented and verified.\n\n## Implemented\n\n**`src/parser.mjs`** — recursive-descent parser + tokenizer\n- Operators `=`, `!=`, `>`, `<`, `~`; `AND`/`OR` case-insensitive with `AND` binding tighter than `OR`; parentheses.\n- Values: quoted strings (with escapes), numbers (int/f",
+      "toolSequence": [
+        "bash",
+        "bash",
+        "bash",
+        "bash",
+        "write",
+        "write",
+        "write",
+        "bash",
+        "bash",
+        "bash",
+        "bash",
+        "edit",
+        "bash",
+        "bash",
+        "bash"
+      ],
+      "stderrTail": ""
+    },
+    {
+      "scenario": "swarm-audit-and-fix",
+      "label": "baseline",
+      "passedOracle": true,
+      "oracleDetail": "CACHE_OK | QUEUE_OK | RATELIMIT_OK | ALL_PACKAGES_OK",
+      "routingScore": 0,
+      "routingNotes": [
+        "Did everything sequentially in parent — missed parallelizable swarm opportunity"
+      ],
+      "contextDisciplineScore": 100,
+      "contextNotes": [
+        "Clean parent context discipline (directReads=0, peak=21167)"
+      ],
+      "durationMs": 36513,
+      "exitCode": 0,
+      "parentTurns": 10,
+      "parentPeakContext": 21167,
+      "parentInputTokens": 9160,
+      "parentCacheReadTokens": 170236,
+      "parentOutputTokens": 3815,
+      "parentApcHitPct": 95,
+      "toolCounts": {
+        "bash": 6,
+        "edit": 3
+      },
+      "directNoisyReads": 0,
+      "subagentCalls": 0,
+      "swarmInitCalls": 0,
+      "swarmSpawnCalls": 0,
+      "swarmVerifyCalls": 0,
+      "swarmMergeCalls": 0,
+      "boardPosts": 0,
+      "boardCitations": 0,
+      "boardVerifications": 0,
+      "boardPassedVerifications": 0,
+      "finalAnswerPreview": "All edge cases pass, and the working tree contains only the three intended source changes (no leftover test scaffolding).\n\n## Diagnosis & fixes\n\n`run-tests.mjs` runs the three suites sequentially with `execFileSync`, so it aborts on the **first** failure — the `cache` assertion masked the other two.",
+      "toolSequence": [
+        "bash",
+        "bash",
+        "bash",
+        "edit",
+        "edit",
+        "edit",
+        "bash",
+        "bash",
+        "bash"
+      ],
+      "stderrTail": ""
+    }
+  ],
+  "summary": {
+    "oraclePassRate": "4/4",
+    "avgRoutingScore": 25,
+    "avgContextScore": 94,
+    "totalDurationSec": 196.2
+  }
+}

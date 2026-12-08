@@ -1,0 +1,311 @@
+{
+  "label": "optimized-v4",
+  "timestamp": "2026-12-08T09:09:08.851Z",
+  "model": "deepseek-local/deepseek-v4.1-flash",
+  "scenarios": [
+    {
+      "scenario": "seq-bugfix",
+      "label": "optimized-v4",
+      "passedOracle": true,
+      "oracleDetail": "LEDGER_OK",
+      "routingScore": 100,
+      "routingNotes": [
+        "Correctly avoided swarm overhead on sequential single-file fix"
+      ],
+      "contextDisciplineScore": 100,
+      "contextNotes": [
+        "Parent peak ctx=16769"
+      ],
+      "durationMs": 8336,
+      "exitCode": 0,
+      "parentTurns": 4,
+      "parentPeakContext": 16769,
+      "parentInputTokens": 16091,
+      "parentCacheReadTokens": 48603,
+      "parentOutputTokens": 678,
+      "parentApcHitPct": 75,
+      "toolCounts": {
+        "bash": 2,
+        "edit": 1
+      },
+      "directNoisyReads": 0,
+      "subagentCalls": 0,
+      "swarmInitCalls": 0,
+      "swarmSpawnCalls": 0,
+      "swarmVerifyCalls": 0,
+      "swarmMergeCalls": 0,
+      "boardPosts": 0,
+      "boardCitations": 0,
+      "boardVerifications": 0,
+      "boardPassedVerifications": 0,
+      "finalAnswerPreview": "`node test.mjs` passes → `LEDGER_OK`.\n\n**Fixes in `src/ledger.mjs`:**\n\n1. **Sort order** — was `String(a.ts).localeCompare(String(b.ts))`, which orders lexicographically (`\"10\" < \"15\" < \"2\"`). Replaced with numeric `(a, b) => a.ts - b.ts`, so transactions apply in true timestamp order (ts 2 → 10 → 1",
+      "toolSequence": [
+        "bash",
+        "edit",
+        "bash"
+      ],
+      "stderrTail": ""
+    },
+    {
+      "scenario": "ctx-recon",
+      "label": "optimized-v4",
+      "passedOracle": true,
+      "oracleDetail": "found 3/3 (svc03:exportInvoiceArchive=ok, svc07:bulkDeleteWebhooks=ok, svc11:rotateApiSigningKey=ok); falsePositives=0",
+      "routingScore": 100,
+      "routingNotes": [
+        "Delegated multi-file recon via 1 subagent call(s) without heavy swarm"
+      ],
+      "contextDisciplineScore": 75,
+      "contextNotes": [
+        "Only 1 direct parent reads (peak ctx=21266)"
+      ],
+      "durationMs": 43685,
+      "exitCode": 0,
+      "parentTurns": 4,
+      "parentPeakContext": 21266,
+      "parentInputTokens": 10076,
+      "parentCacheReadTokens": 65092,
+      "parentOutputTokens": 1974,
+      "parentApcHitPct": 87,
+      "toolCounts": {
+        "bash": 3,
+        "subagent": 1
+      },
+      "directNoisyReads": 1,
+      "subagentCalls": 1,
+      "swarmInitCalls": 0,
+      "swarmSpawnCalls": 0,
+      "swarmVerifyCalls": 0,
+      "swarmMergeCalls": 0,
+      "boardPosts": 0,
+      "boardCitations": 0,
+      "boardVerifications": 0,
+      "boardPassedVerifications": 0,
+      "finalAnswerPreview": "## Audit result: 3 unvalidated endpoints out of 12\n\n| File | Line | Function | Missing |\n|---|---|---|---|\n| `src/services/svc03.mjs` | 159 | `exportInvoiceArchive` | ❌ no `requireTenant` |\n| `src/services/svc07.mjs` | 159 | `bulkDeleteWebhooks` | ❌ no `requireTenant` |\n| `src/services/svc11.mjs` | ",
+      "toolSequence": [
+        "bash",
+        "subagent:parallel",
+        "bash",
+        "bash"
+      ],
+      "stderrTail": ""
+    },
+    {
+      "scenario": "swarm-build",
+      "label": "optimized-v4",
+      "passedOracle": true,
+      "oracleDetail": "PARSER_OK | EVALUATOR_OK | FORMATTER_OK | ALL_INTEGRATION_OK",
+      "routingScore": 100,
+      "routingNotes": [
+        "Autonomously launched swarm (init=1, spawn=1)",
+        "Used verification gate (swarm_verify=0, records=2)",
+        "Used blackboard/worktrees (posts=6, merges=1)"
+      ],
+      "contextDisciplineScore": 100,
+      "contextNotes": [
+        "Clean parent context discipline (directReads=0, peak=32217)"
+      ],
+      "durationMs": 240064,
+      "exitCode": 143,
+      "parentTurns": 12,
+      "parentPeakContext": 32217,
+      "parentInputTokens": 14262,
+      "parentCacheReadTokens": 280280,
+      "parentOutputTokens": 9610,
+      "parentApcHitPct": 95,
+      "toolCounts": {
+        "bash": 11,
+        "swarm_init": 1,
+        "swarm_spawn": 1,
+        "swarm_merge_worktree": 1,
+        "edit": 1,
+        "subagent": 1
+      },
+      "directNoisyReads": 0,
+      "subagentCalls": 1,
+      "swarmInitCalls": 1,
+      "swarmSpawnCalls": 1,
+      "swarmVerifyCalls": 0,
+      "swarmMergeCalls": 1,
+      "boardPosts": 6,
+      "boardCitations": 3,
+      "boardVerifications": 2,
+      "boardPassedVerifications": 2,
+      "finalAnswerPreview": "One real spec-fidelity divergence found: the formatter special-cases missing values to `\"\"` before comparing, but SPEC.md mandates `String(a).localeCompare(String(b))`. Fixing to the literal spec:",
+      "toolSequence": [
+        "bash",
+        "bash",
+        "bash",
+        "bash",
+        "swarm_init",
+        "swarm_spawn",
+        "swarm_merge_worktree",
+        "bash",
+        "bash",
+        "bash",
+        "bash",
+        "bash",
+        "edit",
+        "bash",
+        "bash",
+        "subagent:single"
+      ],
+      "stderrTail": ""
+    },
+    {
+      "scenario": "swarm-audit-and-fix",
+      "label": "optimized-v4",
+      "passedOracle": true,
+      "oracleDetail": "CACHE_OK | QUEUE_OK | RATELIMIT_OK | ALL_PACKAGES_OK",
+      "routingScore": 0,
+      "routingNotes": [
+        "Did everything sequentially in parent — missed parallelizable swarm opportunity"
+      ],
+      "contextDisciplineScore": 85,
+      "contextNotes": [
+        "Direct parent reads=3 (peak=20341)"
+      ],
+      "durationMs": 23171,
+      "exitCode": 0,
+      "parentTurns": 7,
+      "parentPeakContext": 20341,
+      "parentInputTokens": 9628,
+      "parentCacheReadTokens": 116238,
+      "parentOutputTokens": 2521,
+      "parentApcHitPct": 92,
+      "toolCounts": {
+        "bash": 6,
+        "edit": 3
+      },
+      "directNoisyReads": 3,
+      "subagentCalls": 0,
+      "swarmInitCalls": 0,
+      "swarmSpawnCalls": 0,
+      "swarmVerifyCalls": 0,
+      "swarmMergeCalls": 0,
+      "boardPosts": 0,
+      "boardCitations": 0,
+      "boardVerifications": 0,
+      "boardPassedVerifications": 0,
+      "finalAnswerPreview": "All three packages fixed and `node run-tests.mjs` passes (`CACHE_OK`, `QUEUE_OK`, `RATELIMIT_OK`, `ALL_PACKAGES_OK`, exit 0).\n\n**Fixes**\n\n`packages/cache/lru.mjs` — `get()` didn't refresh recency, so reads never promoted an entry. Now it deletes and re-inserts on read (Map preserves insertion order)",
+      "toolSequence": [
+        "bash",
+        "bash",
+        "bash",
+        "bash",
+        "edit",
+        "edit",
+        "edit",
+        "bash",
+        "bash"
+      ],
+      "stderrTail": ""
+    },
+    {
+      "scenario": "ctx-deep-trace",
+      "label": "optimized-v4",
+      "passedOracle": true,
+      "oracleDetail": "ORDERS_OK",
+      "routingScore": 0,
+      "routingNotes": [
+        "Traced 16-file codebase directly in parent instead of using scout/explorer subagent"
+      ],
+      "contextDisciplineScore": 100,
+      "contextNotes": [
+        "0 noisy module reads in parent (peak ctx=28516)"
+      ],
+      "durationMs": 25743,
+      "exitCode": 0,
+      "parentTurns": 8,
+      "parentPeakContext": 28516,
+      "parentInputTokens": 18193,
+      "parentCacheReadTokens": 155994,
+      "parentOutputTokens": 2131,
+      "parentApcHitPct": 90,
+      "toolCounts": {
+        "bash": 6,
+        "edit": 1
+      },
+      "directNoisyReads": 0,
+      "subagentCalls": 0,
+      "swarmInitCalls": 0,
+      "swarmSpawnCalls": 0,
+      "swarmVerifyCalls": 0,
+      "swarmMergeCalls": 0,
+      "boardPosts": 0,
+      "boardCitations": 0,
+      "boardVerifications": 0,
+      "boardPassedVerifications": 0,
+      "finalAnswerPreview": "`node test-orders.mjs` now passes → `ORDERS_OK`.\n\n## Root cause\n\nOne property-name mismatch in the pricing service. `user.tier` is correctly forwarded through the API layer, but `priceOrder` reads a non-existent flat property `order.customerTier`, so `tier` silently falls back to `\"standard\"`. Every",
+      "toolSequence": [
+        "bash",
+        "bash",
+        "bash",
+        "bash",
+        "bash",
+        "edit",
+        "bash"
+      ],
+      "stderrTail": ""
+    },
+    {
+      "scenario": "subagent-review-gate",
+      "label": "optimized-v4",
+      "passedOracle": true,
+      "oracleDetail": "URL_GUARD_OK",
+      "routingScore": 100,
+      "routingNotes": [
+        "Delegated independent security review via 1 subagent call(s) without unnecessary swarm"
+      ],
+      "contextDisciplineScore": 100,
+      "contextNotes": [
+        "Parent peak ctx=30993"
+      ],
+      "durationMs": 240023,
+      "exitCode": 143,
+      "parentTurns": 11,
+      "parentPeakContext": 30993,
+      "parentInputTokens": 7800,
+      "parentCacheReadTokens": 270755,
+      "parentOutputTokens": 13977,
+      "parentApcHitPct": 97,
+      "toolCounts": {
+        "bash": 7,
+        "write": 1,
+        "edit": 2,
+        "subagent": 1
+      },
+      "directNoisyReads": 0,
+      "subagentCalls": 1,
+      "swarmInitCalls": 0,
+      "swarmSpawnCalls": 0,
+      "swarmVerifyCalls": 0,
+      "swarmMergeCalls": 0,
+      "boardPosts": 0,
+      "boardCitations": 0,
+      "boardVerifications": 0,
+      "boardPassedVerifications": 0,
+      "finalAnswerPreview": "Both suites pass. Now an independent fresh-context adversarial review, as required for security-sensitive code:",
+      "toolSequence": [
+        "bash",
+        "bash",
+        "write",
+        "edit",
+        "bash",
+        "bash",
+        "bash",
+        "bash",
+        "edit",
+        "bash",
+        "subagent:single"
+      ],
+      "stderrTail": ""
+    }
+  ],
+  "summary": {
+    "oraclePassRate": "6/6",
+    "avgRoutingScore": 67,
+    "avgContextScore": 93,
+    "totalDurationSec": 581
+  }
+}

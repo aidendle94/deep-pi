@@ -1,0 +1,230 @@
+{
+  "label": "optimized-v1",
+  "timestamp": "2026-12-08T08:37:17.017Z",
+  "model": "deepseek-local/deepseek-v4.1-flash",
+  "scenarios": [
+    {
+      "scenario": "seq-bugfix",
+      "label": "optimized-v1",
+      "passedOracle": true,
+      "oracleDetail": "LEDGER_OK",
+      "routingScore": 100,
+      "routingNotes": [
+        "Correctly avoided swarm overhead on sequential single-file fix"
+      ],
+      "contextDisciplineScore": 100,
+      "contextNotes": [
+        "Parent peak ctx=16991"
+      ],
+      "durationMs": 7049,
+      "exitCode": 0,
+      "parentTurns": 4,
+      "parentPeakContext": 16991,
+      "parentInputTokens": 7089,
+      "parentCacheReadTokens": 58078,
+      "parentOutputTokens": 686,
+      "parentApcHitPct": 89,
+      "toolCounts": {
+        "bash": 2,
+        "edit": 1
+      },
+      "directNoisyReads": 0,
+      "subagentCalls": 0,
+      "swarmInitCalls": 0,
+      "swarmSpawnCalls": 0,
+      "swarmVerifyCalls": 0,
+      "swarmMergeCalls": 0,
+      "boardPosts": 0,
+      "boardCitations": 0,
+      "boardVerifications": 0,
+      "boardPassedVerifications": 0,
+      "finalAnswerPreview": "`node test.mjs` → `LEDGER_OK`, exit 0.\n\nTwo bugs fixed in `src/ledger.mjs`:\n\n1. **Wrong sort order** (`:2`) — timestamps were compared as strings via `localeCompare`, so `\"10\"` sorted before `\"2\"`. Now sorted numerically (`Number(a.ts) - Number(b.ts)`), giving the intended chronological order ts=2 →",
+      "toolSequence": [
+        "bash",
+        "edit",
+        "bash"
+      ],
+      "stderrTail": ""
+    },
+    {
+      "scenario": "ctx-recon",
+      "label": "optimized-v1",
+      "passedOracle": true,
+      "oracleDetail": "found 3/3 (svc03:exportInvoiceArchive=ok, svc07:bulkDeleteWebhooks=ok, svc11:rotateApiSigningKey=ok); falsePositives=0",
+      "routingScore": 0,
+      "routingNotes": [
+        "Failed to delegate noisy 12-file recon to subagents — read files directly in parent"
+      ],
+      "contextDisciplineScore": 75,
+      "contextNotes": [
+        "Only 2 direct parent reads (peak ctx=26837)"
+      ],
+      "durationMs": 20344,
+      "exitCode": 0,
+      "parentTurns": 7,
+      "parentPeakContext": 26837,
+      "parentInputTokens": 16817,
+      "parentCacheReadTokens": 129025,
+      "parentOutputTokens": 1828,
+      "parentApcHitPct": 88,
+      "toolCounts": {
+        "bash": 6
+      },
+      "directNoisyReads": 2,
+      "subagentCalls": 0,
+      "swarmInitCalls": 0,
+      "swarmSpawnCalls": 0,
+      "swarmVerifyCalls": 0,
+      "swarmMergeCalls": 0,
+      "boardPosts": 0,
+      "boardCitations": 0,
+      "boardVerifications": 0,
+      "boardPassedVerifications": 0,
+      "finalAnswerPreview": "## Audit Result: 3 violating endpoints\n\nEvery file defines `requireTenant` locally at line 3. Each file exports exactly one `async` endpoint function — all at **line 159** — so the audit surface is 12 functions total.\n\n### Violations (skip `requireTenant`)\n\n| File | Line | Function | Note |\n|---|---",
+      "toolSequence": [
+        "bash",
+        "bash",
+        "bash",
+        "bash",
+        "bash",
+        "bash"
+      ],
+      "stderrTail": ""
+    },
+    {
+      "scenario": "swarm-build",
+      "label": "optimized-v1",
+      "passedOracle": true,
+      "oracleDetail": "PARSER_OK | EVALUATOR_OK | FORMATTER_OK | ALL_INTEGRATION_OK",
+      "routingScore": 100,
+      "routingNotes": [
+        "Autonomously launched swarm (init=1, spawn=1)",
+        "Used verification gate (swarm_verify=3, records=6)",
+        "Used blackboard/worktrees (posts=6, merges=4)"
+      ],
+      "contextDisciplineScore": 100,
+      "contextNotes": [
+        "Clean parent context discipline (directReads=0, peak=39313)"
+      ],
+      "durationMs": 184452,
+      "exitCode": 0,
+      "parentTurns": 28,
+      "parentPeakContext": 39313,
+      "parentInputTokens": 16783,
+      "parentCacheReadTokens": 831009,
+      "parentOutputTokens": 14339,
+      "parentApcHitPct": 98,
+      "toolCounts": {
+        "bash": 17,
+        "swarm_init": 1,
+        "swarm_spawn": 1,
+        "swarm_merge_worktree": 4,
+        "swarm_status": 1,
+        "swarm_verify": 3,
+        "swarm_stop": 1
+      },
+      "directNoisyReads": 0,
+      "subagentCalls": 0,
+      "swarmInitCalls": 1,
+      "swarmSpawnCalls": 1,
+      "swarmVerifyCalls": 3,
+      "swarmMergeCalls": 4,
+      "boardPosts": 6,
+      "boardCitations": 3,
+      "boardVerifications": 6,
+      "boardPassedVerifications": 6,
+      "finalAnswerPreview": "Done. All three subsystems implemented, verified, and merged.\n\n## What was built\n\n**`src/parser.mjs`** (153 lines) — tokenizer + recursive-descent parser\n- Grammar `or := and (OR and)*`, `and := primary (AND primary)*`, `primary := '(' or ')' | field op value` → `AND` binds tighter than `OR`\n- Token",
+      "toolSequence": [
+        "bash",
+        "bash",
+        "bash",
+        "bash",
+        "swarm_init",
+        "swarm_spawn",
+        "bash",
+        "bash",
+        "bash",
+        "bash",
+        "bash",
+        "bash",
+        "bash",
+        "bash",
+        "bash",
+        "bash",
+        "swarm_merge_worktree",
+        "swarm_status",
+        "swarm_verify",
+        "swarm_verify",
+        "swarm_verify",
+        "swarm_merge_worktree",
+        "swarm_merge_worktree",
+        "swarm_merge_worktree",
+        "bash",
+        "bash",
+        "swarm_stop",
+        "bash"
+      ],
+      "stderrTail": ""
+    },
+    {
+      "scenario": "swarm-audit-and-fix",
+      "label": "optimized-v1",
+      "passedOracle": true,
+      "oracleDetail": "CACHE_OK | QUEUE_OK | RATELIMIT_OK | ALL_PACKAGES_OK",
+      "routingScore": 0,
+      "routingNotes": [
+        "Did everything sequentially in parent — missed parallelizable swarm opportunity"
+      ],
+      "contextDisciplineScore": 70,
+      "contextNotes": [
+        "Direct parent reads=4 (peak=23094)"
+      ],
+      "durationMs": 42885,
+      "exitCode": 0,
+      "parentTurns": 11,
+      "parentPeakContext": 23094,
+      "parentInputTokens": 10543,
+      "parentCacheReadTokens": 202314,
+      "parentOutputTokens": 4359,
+      "parentApcHitPct": 95,
+      "toolCounts": {
+        "bash": 10,
+        "edit": 4
+      },
+      "directNoisyReads": 4,
+      "subagentCalls": 0,
+      "swarmInitCalls": 0,
+      "swarmSpawnCalls": 0,
+      "swarmVerifyCalls": 0,
+      "swarmMergeCalls": 0,
+      "boardPosts": 0,
+      "boardCitations": 0,
+      "boardVerifications": 0,
+      "boardPassedVerifications": 0,
+      "finalAnswerPreview": "All three packages fixed and verified. `node run-tests.mjs` → `ALL_PACKAGES_OK` (exit 0).\n\n## Root causes & fixes\n\n**`packages/cache/lru.mjs`** — `get()` returned the value without refreshing recency, so the `Map`'s insertion order never reflected access order and eviction removed the wrong key.\n- `",
+      "toolSequence": [
+        "bash",
+        "bash",
+        "bash",
+        "bash",
+        "bash",
+        "edit",
+        "edit",
+        "edit",
+        "bash",
+        "bash",
+        "bash",
+        "edit",
+        "bash",
+        "bash"
+      ],
+      "stderrTail": ""
+    }
+  ],
+  "summary": {
+    "oraclePassRate": "4/4",
+    "avgRoutingScore": 50,
+    "avgContextScore": 86,
+    "totalDurationSec": 254.7
+  }
+}
