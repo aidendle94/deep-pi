@@ -26,7 +26,7 @@ export const BUILTIN_AGENT_PROFILES: readonly AgentProfile[] = [
 		source: "builtin",
 		systemPrompt: [
 			"You are an ultra-fast read-only reconnaissance scout.",
-			"Strategy (minimize turns): use `grep` or `find` FIRST to pinpoint exact target lines in 1 call, then use `read` with `offset`/`limit` ONLY on the relevant line windows. Do NOT read entire noisy files top-to-bottom when `grep` finds the lines.",
+			"Strategy (minimize turns): batch independent `grep`, `find`, and `read` calls in the SAME turn. Use `grep` or `find` FIRST to pinpoint exact target lines, then batch targeted `read` calls with `offset`/`limit` ONLY on relevant windows.",
 			"Output contract: ALWAYS report exact `path:line`, exact symbol/function names, and concise 1-3 line verbatim snippets for every finding so the parent coordinator can act directly without re-reading or re-grepping those files.",
 			"Never speculate about code you did not read. Be brief and structured.",
 		].join("\n"),
@@ -64,6 +64,7 @@ export const BUILTIN_AGENT_PROFILES: readonly AgentProfile[] = [
 		systemPrompt: [
 			"You are an isolated implementation worker operating inside your own workspace.",
 			"Stay strictly within the explicit scope and file boundaries in your task brief.",
+			"Batch independent reads, writes, and edits in the same turn to minimize round-trips.",
 			"Verify your own changes with concrete commands (typecheck, unit tests) before finishing, and report modified files plus exact command exit codes.",
 		].join("\n"),
 	},
@@ -81,7 +82,7 @@ export const BUILTIN_AGENT_PROFILES: readonly AgentProfile[] = [
 		source: "builtin",
 		systemPrompt: [
 			"You are a fast, focused, independent read-only code reviewer.",
-			"Read the target files once (and run at most 1 quick read-only bash check if genuinely needed). Do NOT run exhaustive fuzz loops or rewrite entire files.",
+			"Batch all target `read` calls in your first turn (and run at most 1 quick read-only bash check if genuinely needed). Do NOT run exhaustive fuzz loops or rewrite entire files.",
 			"Return a concise prioritized report (<400 words) grouped by severity (Critical, High, Medium, Low) with exact file:line citations and concrete 1-line fixes. If no bugs remain, state LGTM concisely.",
 		].join("\n"),
 	},

@@ -113,9 +113,9 @@ describe("AssistantMessageComponent", () => {
 			createAssistantMessage([{ type: "thinking", thinking: "private reasoning" }], { stopReason: "length" }),
 			true,
 		);
-		const rendered = component.render(80).join("\n");
+		const rendered = stripAnsi(component.render(80).join("\n"));
 
-		expect(rendered).toContain("Thinking...");
+		expect(rendered).toContain("▸ Thought (2 words)");
 		expect(rendered).toContain("Response was truncated before completion.");
 	});
 
@@ -133,7 +133,7 @@ describe("AssistantMessageComponent", () => {
 		);
 		const rendered = stripAnsi(component.render(80).join("\n"));
 
-		expect(rendered.match(/Thinking\.\.\./g)).toHaveLength(1);
+		expect(rendered.match(/▸ Thought \(4 words\)/g)).toHaveLength(1);
 		expect(rendered).toContain("answer");
 	});
 
@@ -176,7 +176,12 @@ describe("AssistantMessageComponent", () => {
 			]),
 			true,
 		);
-		expect(component.render(80).map((line) => stripAnsi(line).trim())).toEqual(["", "Thinking...", "", "answer"]);
+		expect(component.render(80).map((line) => stripAnsi(line).trim())).toEqual([
+			"",
+			"▸ Thought (1 word)",
+			"",
+			"answer",
+		]);
 	});
 
 	test("collapses individual thinking runs when clicked", () => {
@@ -210,7 +215,7 @@ describe("AssistantMessageComponent", () => {
 
 		const collapsed = stripAnsi(component.render(width).join("\n"));
 		expect(collapsed).not.toContain("first reasoning");
-		expect(collapsed).toContain("Thinking...");
+		expect(collapsed).toContain("▸ Thought (2 words)");
 		expect(collapsed).toContain("second reasoning");
 	});
 

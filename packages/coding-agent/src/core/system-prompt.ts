@@ -118,6 +118,11 @@ function buildRules(
 	for (const name of selectedTools) {
 		for (const rule of toolGuidelines[name] ?? []) addRule(rule);
 	}
+	if (selectedTools.length > 0) {
+		addRule(
+			"Batch independent tool calls in a single turn: emit multiple parallel read, write, edit, bash, grep, or find calls together instead of one per turn (e.g. read all related files at once, or write HTML/CSS/JS files in the same turn).",
+		);
+	}
 	for (const rule of promptGuidelines) addRule(rule);
 	addRule("Be concise in your responses");
 	addRule("Show file paths clearly when working with files");

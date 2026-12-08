@@ -504,9 +504,9 @@ describe("ToolExecutionComponent parity", () => {
 
 		const collapsed = stripAnsi(component.render(120).join("\n"));
 		expect(collapsed).toContain("custom_tool");
-		expect(collapsed).toContain("line-10");
+		expect(collapsed).toContain("15 lines");
+		expect(collapsed).not.toContain("line-10");
 		expect(collapsed).not.toContain("line-11");
-		expect(collapsed).toContain("5 more lines");
 		expect(collapsed).toContain("to expand");
 
 		component.setExpanded(true);
@@ -525,6 +525,9 @@ describe("ToolExecutionComponent parity", () => {
 			createFakeTui(),
 			process.cwd(),
 		);
+		expect(stripAnsi(component.render(120).join("\n"))).toContain("2 lines");
+		expect(stripAnsi(component.render(120).join("\n"))).not.toContain("one");
+		component.setExpanded(true);
 		const rendered = stripAnsi(component.render(120).join("\n"));
 		expect(rendered).toContain("one");
 		expect(rendered).toContain("two");
@@ -575,7 +578,7 @@ describe("ToolExecutionComponent parity", () => {
 		component.updateArgs(final);
 		const next = stripAnsi(component.render(120).join("\n"));
 		expect(renderCalls - callsBefore).toBe(2);
-		expect(next).toContain("201 total");
+		expect(next).toContain("201 lines");
 		expect(next).toBe(
 			stripAnsi(new ToolExecutionComponent("write", "t", final, {}, write, tui, ".").render(120).join("\n")),
 		);

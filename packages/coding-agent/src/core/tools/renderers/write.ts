@@ -107,7 +107,7 @@ function trimTrailingEmptyLines(lines: readonly string[]): string[] {
 }
 function formatWriteCall(
 	args: { path?: string; file_path?: string; content?: string } | undefined,
-	options: ToolRenderResultOptions,
+	options: ToolRenderResultOptions & { argsComplete?: boolean },
 	theme: Theme,
 	cache: WriteHighlightCache | undefined,
 	highlighter: CodeHighlighter,
@@ -116,24 +116,29 @@ function formatWriteCall(
 	const rawPath = str(args?.file_path ?? args?.path);
 	const fileContent = str(args?.content);
 	const pathDisplay = renderToolPath(rawPath, theme, cwd);
-	let text = `${theme.fg("toolTitle", theme.bold("write"))} ${pathDisplay}`;
+	const chevron = theme.fg("muted", options.expanded ? "▾ " : "▸ ");
+	let text = `${chevron}${theme.fg("toolTitle", theme.bold("write"))} ${pathDisplay}`;
 
 	if (fileContent === null) {
 		text += `\n\n${theme.fg("error", "[invalid content arg - expected string]")}`;
 	} else if (fileContent) {
+		const rawLines = trimTrailingEmptyLines(normalizeDisplayText(fileContent).split("\n"));
+		const totalLines = rawLines.length;
+		if (!options.expanded) {
+			const unit = totalLines === 1 ? "line" : "lines";
+			const verb = options.argsComplete === false ? "writing " : "";
+			text += theme.fg("muted", ` · ${verb}${totalLines} ${unit}`);
+			if (options.argsComplete !== false) {
+				text += ` ${theme.fg("dim", "(")}${keyHint("app.tools.expand", "to expand")}${theme.fg("dim", ")")}`;
+			}
+			return text;
+		}
 		const lang = rawPath ? getLanguageFromPath(rawPath) : undefined;
 		const renderedLines = lang
 			? (cache?.highlightedLines ?? highlighter.highlight(replaceTabs(normalizeDisplayText(fileContent)), lang))
-			: normalizeDisplayText(fileContent).split("\n");
+			: rawLines;
 		const lines = trimTrailingEmptyLines(renderedLines);
-		const totalLines = lines.length;
-		const maxLines = options.expanded ? lines.length : 10;
-		const displayLines = lines.slice(0, maxLines);
-		const remaining = lines.length - maxLines;
-		text += `\n\n${displayLines.map((line) => (lang ? line : theme.fg("toolOutput", replaceTabs(line)))).join("\n")}`;
-		if (remaining > 0) {
-			text += `${theme.fg("muted", `\n... (${remaining} more lines, ${totalLines} total,`)} ${keyHint("app.tools.expand", "to expand")}${theme.fg("muted", ")")}`;
-		}
+		text += `\n\n${lines.map((line) => (lang ? line : theme.fg("toolOutput", replaceTabs(line)))).join("\n")}`;
 	}
 
 	return text;
@@ -163,13 +168,13 @@ export const writeRenderers: Pick<ToolDefinition<any, any>, "renderCall" | "rend
 		const component =
 			(context.lastComponent as WriteCallRenderComponent | undefined) ?? new WriteCallRenderComponent();
 		component.cache =
-			fileContent !== null && !context.argsComplete
+			context.expanded && fileContent !== null && !context.argsComplete
 				? updateWriteHighlightCacheIncremental(component.cache, rawPath, fileContent, component.highlighter)
 				: undefined;
 		component.setText(
 			formatWriteCall(
 				renderArgs,
-				{ expanded: context.expanded, isPartial: context.isPartial },
+				{ expanded: context.expanded, isPartial: context.isPartial, argsComplete: context.argsComplete },
 				theme,
 				component.cache,
 				component.highlighter,

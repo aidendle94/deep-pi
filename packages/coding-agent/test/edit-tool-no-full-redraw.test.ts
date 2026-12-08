@@ -110,6 +110,7 @@ describe("edit tool TUI rendering", () => {
 			tui,
 			process.cwd(),
 		);
+		component.setExpanded(true);
 		root.addChild(component);
 		tui.addChild(root);
 		tui.start();
@@ -194,6 +195,12 @@ describe("edit tool TUI rendering", () => {
 		await waitForRender();
 		await waitForRender();
 
+		const collapsed = component.render(80).join("\n");
+		expect(collapsed).toContain("+2");
+		expect(collapsed).toContain("-2");
+		expect(collapsed).not.toContain("line 50 changed");
+
+		component.setExpanded(true);
 		const rendered = component.render(80).join("\n");
 		expect(rendered).toContain("line 50 changed");
 		expect(rendered).toContain("line 150 changed");

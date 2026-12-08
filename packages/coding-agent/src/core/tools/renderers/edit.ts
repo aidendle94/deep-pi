@@ -8,6 +8,7 @@
 
 import { Box, Container, Spacer, Text } from "@earendil-works/pi-tui";
 import { renderDiff } from "../../../modes/interactive/components/diff.ts";
+import { keyHint } from "../../../modes/interactive/components/keybinding-hints.ts";
 import type { Theme } from "../../../modes/interactive/theme/theme.ts";
 import type { ToolDefinition } from "../../extensions/types.ts";
 import type { EditToolDetails } from "../edit.ts";
@@ -80,9 +81,22 @@ function getRenderablePreviewInput(args: RenderableEditArgs | undefined): { path
 
 	return null;
 }
-function formatEditCall(args: RenderableEditArgs | undefined, theme: Theme, cwd: string): string {
+function formatDiffStat(diff: string, theme: Theme): string {
+	let added = 0;
+	let removed = 0;
+	for (const line of diff.split("\n")) {
+		if (line.startsWith("+")) added++;
+		else if (line.startsWith("-")) removed++;
+	}
+	const parts: string[] = [];
+	if (added > 0) parts.push(theme.fg("success", `+${added}`));
+	if (removed > 0) parts.push(theme.fg("error", `-${removed}`));
+	return parts.join(" ");
+}
+function formatEditCall(args: RenderableEditArgs | undefined, theme: Theme, cwd: string, expanded: boolean): string {
 	const pathDisplay = renderToolPath(str(args?.file_path ?? args?.path), theme, cwd);
-	return `${theme.fg("toolTitle", theme.bold("edit"))} ${pathDisplay}`;
+	const chevron = theme.fg("muted", expanded ? "▾ " : "▸ ");
+	return `${chevron}${theme.fg("toolTitle", theme.bold("edit"))} ${pathDisplay}`;
 }
 function formatEditResult(
 	args: RenderableEditArgs | undefined,
@@ -134,13 +148,24 @@ function buildEditCallComponent(
 	theme: Theme,
 	cwd: string,
 	outputPad: number,
+	expanded: boolean,
 ): EditCallRenderComponent {
+	const isPreviewError = Boolean(component.preview && "error" in component.preview);
+	const showFull = expanded || Boolean(component.settledError) || isPreviewError;
 	component.setBgFn(getEditHeaderBg(component.preview, component.settledError, theme));
 	component.setPaddingX(outputPad);
+	component.setPaddingY(showFull ? 1 : 0);
 	component.clear();
-	component.addChild(new Text(formatEditCall(args, theme, cwd), 0, 0));
 
-	if (!component.preview) {
+	let header = formatEditCall(args, theme, cwd, showFull);
+	if (!showFull && component.preview && !("error" in component.preview)) {
+		const stat = formatDiffStat(component.preview.diff, theme);
+		if (stat) header += ` ${stat}`;
+		header += ` ${theme.fg("dim", "(")}${keyHint("app.tools.expand", "to expand")}${theme.fg("dim", ")")}`;
+	}
+	component.addChild(new Text(header, 0, 0));
+
+	if (!component.preview || !showFull) {
 		return component;
 	}
 
@@ -200,46 +225,44 @@ export const editRenderers: Pick<ToolDefinition<any, any>, "renderCall" | "rende
 			theme,
 			context.cwd,
 			context.outputPad,
+			context.expanded,
 		);
 	},
-	renderResult(result, _options, theme, context) {
+	renderResult(result, options, theme, context) {
 		const callComponent = context.state.callComponent;
 		const previewInput = getRenderablePreviewInput(context.args as RenderableEditArgs | undefined);
 		const argsKey = previewInput ? JSON.stringify({ path: previewInput.path, edits: previewInput.edits }) : undefined;
 		const typedResult = result as EditToolResultLike;
 		const resultDiff = !context.isError ? typedResult.details?.diff : undefined;
-		let changed = false;
 		if (callComponent) {
 			if (typeof resultDiff === "string") {
-				changed =
-					setEditPreview(
-						callComponent,
-						{ diff: resultDiff, firstChangedLine: typedResult.details?.firstChangedLine },
-						argsKey,
-					) || changed;
-			}
-			if (callComponent.settledError !== context.isError) {
-				callComponent.settledError = context.isError;
-				changed = true;
-			}
-			if (changed) {
-				buildEditCallComponent(
+				setEditPreview(
 					callComponent,
-					context.args as RenderableEditArgs | undefined,
-					theme,
-					context.cwd,
-					context.outputPad,
+					{ diff: resultDiff, firstChangedLine: typedResult.details?.firstChangedLine },
+					argsKey,
 				);
 			}
+			callComponent.settledError = context.isError;
+			buildEditCallComponent(
+				callComponent,
+				context.args as RenderableEditArgs | undefined,
+				theme,
+				context.cwd,
+				context.outputPad,
+				options.expanded,
+			);
 		}
 
-		const output = formatEditResult(
-			context.args as RenderableEditArgs | undefined,
-			callComponent?.preview,
-			typedResult,
-			theme,
-			context.isError,
-		);
+		const output =
+			options.expanded || context.isError
+				? formatEditResult(
+						context.args as RenderableEditArgs | undefined,
+						callComponent?.preview,
+						typedResult,
+						theme,
+						context.isError,
+					)
+				: undefined;
 		const component = (context.lastComponent as Container | undefined) ?? new Container();
 		component.clear();
 		if (!output) {

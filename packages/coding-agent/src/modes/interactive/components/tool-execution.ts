@@ -89,8 +89,8 @@ export class ToolExecutionComponent extends Container {
 		// Always create all shell variants. contentBox is used for default renderer-based composition.
 		// selfRenderContainer is used when the tool renders its own framing.
 		// contentText is reserved for generic fallback rendering when no tool definition exists.
-		this.contentBox = new Box(1, 1, (text: string) => theme.bg("toolPendingBg", text));
-		this.contentText = new Text("", 1, 1, (text: string) => theme.bg("toolPendingBg", text));
+		this.contentBox = new Box(1, 0, (text: string) => theme.bg("toolPendingBg", text));
+		this.contentText = new Text("", 1, 0, (text: string) => theme.bg("toolPendingBg", text));
 		this.contentTextRegion = this.createResultRegion(this.contentText);
 		this.selfRenderContainer = new Container();
 
@@ -154,6 +154,17 @@ export class ToolExecutionComponent extends Container {
 		}
 
 		const lines = output.split("\n");
+		if (!this.expanded && !this.result?.isError) {
+			if (lines.length === 1 && lines[0].length <= 80) {
+				return new Text(theme.fg("toolOutput", lines[0]), 0, 0);
+			}
+			const countText = lines.length === 1 ? "1 line" : `${lines.length} lines`;
+			return new Text(
+				`${theme.fg("muted", `▸ ${countText} (`)}${keyHint("app.tools.expand", "to expand")}${theme.fg("muted", ")")}`,
+				0,
+				0,
+			);
+		}
 		const displayLines = this.expanded ? lines : lines.slice(0, FALLBACK_PREVIEW_LINES);
 		const remaining = lines.length - displayLines.length;
 		let text = displayLines.map((line) => theme.fg("toolOutput", line)).join("\n");
@@ -293,6 +304,7 @@ export class ToolExecutionComponent extends Container {
 			if (renderContainer instanceof Box) {
 				renderContainer.setBgFn(bgFn);
 				renderContainer.setPaddingX(this.outputPad);
+				renderContainer.setPaddingY(this.expanded || Boolean(this.result?.isError) ? 1 : 0);
 			}
 			renderContainer.clear();
 

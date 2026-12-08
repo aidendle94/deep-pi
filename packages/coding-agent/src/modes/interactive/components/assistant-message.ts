@@ -15,6 +15,24 @@ import { createMarkdownTransform } from "./markdown-transform.ts";
 const OSC133_ZONE_START = "\x1b]133;A\x07";
 const OSC133_ZONE_END = "\x1b]133;B\x07";
 const OSC133_ZONE_FINAL = "\x1b]133;C\x07";
+const DEFAULT_HIDDEN_THINKING_LABEL = "Thinking...";
+
+function formatCollapsedThinkingLine(
+	label: string,
+	thinking: string,
+	isStreaming: boolean,
+	isActiveRun: boolean,
+): string {
+	if (label !== DEFAULT_HIDDEN_THINKING_LABEL) {
+		return theme.italic(theme.fg("thinkingText", label));
+	}
+	const words = thinking.split(/\s+/).filter(Boolean).length;
+	const unit = words === 1 ? "word" : "words";
+	const heading = isStreaming && isActiveRun ? "Thinking..." : "Thought";
+	return (
+		theme.fg("muted", "▸ ") + theme.italic(theme.fg("thinkingText", heading)) + theme.fg("dim", ` (${words} ${unit})`)
+	);
+}
 
 /**
  * A Markdown block of the last update. The next update reuses it at the same position for the same kind of content, so
@@ -197,8 +215,13 @@ export class AssistantMessageComponent extends Container {
 					continue;
 				}
 				const thinking = thinkingBlocks.join("\n\n");
+				const isActiveRun = i === message.content.length - 1;
 				const thinkingComponent = hidden
-					? new Text(theme.italic(theme.fg("thinkingText", this.hiddenThinkingLabel)), this.outputPad, 0)
+					? new Text(
+							formatCollapsedThinkingLine(this.hiddenThinkingLabel, thinking, this.isStreaming, isActiveRun),
+							this.outputPad,
+							0,
+						)
 					: markdownBlock(
 							"thinking",
 							thinking,

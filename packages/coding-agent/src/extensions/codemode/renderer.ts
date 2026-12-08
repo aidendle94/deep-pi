@@ -15,7 +15,6 @@ import { VisualLinePreview } from "../../modes/interactive/components/visual-tru
 import { CodeHighlighter, type Theme } from "../../modes/interactive/theme/theme.ts";
 import type { CodemodeNestedCall, CodemodeToolDetails } from "./tool.ts";
 
-const CODE_PREVIEW_LINES = 10;
 const CALL_PREVIEW_COUNT = 8;
 const OUTPUT_PREVIEW_LINES = 5;
 const COLLAPSED_ARGS_CHARS = 80;
@@ -76,11 +75,18 @@ export const codemodeRenderers: Pick<
 		startToolTimer(context);
 		// The code includes the `// @options:` line, so options show as part of the script.
 		const code = str((args as { code?: unknown } | undefined)?.code);
-		const title = theme.fg("toolTitle", theme.bold("codemode"));
+		const chevron = theme.fg("muted", context.expanded ? "▾ " : "▸ ");
+		const title = chevron + theme.fg("toolTitle", theme.bold("codemode"));
 		const component = (context.lastComponent as Container | undefined) ?? new Container();
 		component.clear();
 		if (code === null) {
 			component.addChild(new Text(`${title} ${theme.fg("error", "[invalid arg]")}`, 0, 0));
+			return component;
+		}
+		if (!context.expanded) {
+			const lineCount = code ? code.replace(/\r/g, "").trimEnd().split("\n").length : 0;
+			const suffix = lineCount > 0 ? theme.fg("muted", ` · ${lineCount} ${lineCount === 1 ? "line" : "lines"}`) : "";
+			component.addChild(new Text(`${title}${suffix}`, 0, 0));
 			return component;
 		}
 		component.addChild(new Text(title, 0, 0));
@@ -90,16 +96,7 @@ export const codemodeRenderers: Pick<
 			const highlighted = state.scriptHighlighter
 				.highlight(replaceTabs(code.replace(/\r/g, "").trimEnd()), "javascript")
 				.join("\n");
-			component.addChild(
-				context.expanded
-					? new Text(highlighted, 0, 0)
-					: new VisualLinePreview({
-							text: highlighted,
-							maxVisualLines: CODE_PREVIEW_LINES,
-							keep: "start",
-							formatHint: (hidden) => expandHint(theme, hidden, "lines"),
-						}),
-			);
+			component.addChild(new Text(highlighted, 0, 0));
 		}
 		return component;
 	},
@@ -108,6 +105,57 @@ export const codemodeRenderers: Pick<
 		const component = (context.lastComponent as Container | undefined) ?? new Container();
 		component.clear();
 		const calls = result.details?.calls ?? [];
+
+		// Drop the "Script completed\nWall time ...\nOutput:\n" header. Rejected input (invalid options)
+		// has no header.
+		const [first, ...rest] = result.content;
+		const hasHeader = first?.type === "text" && SCRIPT_HEADER.test(first.text);
+		const output = options.isPartial
+			? ""
+			: getTextOutput({ ...result, content: hasHeader ? rest : result.content }, context.showImages).trim();
+
+		if (!options.expanded && !context.isError) {
+			if (options.isPartial) {
+				const active = calls.filter((c) => c.status === "running");
+				const line =
+					active.length > 0
+						? `  ${formatCall(active[active.length - 1], theme, false)}`
+						: calls.length > 0
+							? `  ${theme.fg("muted", `${calls.length} ${calls.length === 1 ? "call" : "calls"}`)}`
+							: "";
+				const summary = [line, timerText ? theme.fg("dim", timerText) : ""]
+					.filter(Boolean)
+					.join(theme.fg("dim", " · "));
+				if (summary) component.addChild(new Text(summary.startsWith("  ") ? summary : `  ${summary}`, 0, 0));
+				return component;
+			}
+			const parts: string[] = [];
+			if (calls.length > 0) {
+				const errCount = calls.filter((c) => c.status === "error").length;
+				const okCount = calls.length - errCount;
+				parts.push(
+					errCount > 0
+						? `${theme.fg("success", `${okCount}✓`)} ${theme.fg("error", `${errCount}✗`)}`
+						: theme.fg("muted", `${calls.length} ${calls.length === 1 ? "call" : "calls"}`),
+				);
+			}
+			if (output) {
+				const lines = output.split("\n");
+				if (lines.length === 1 && lines[0].length <= 60) {
+					parts.push(theme.fg("toolOutput", lines[0]));
+				} else {
+					parts.push(theme.fg("muted", `${lines.length} ${lines.length === 1 ? "line" : "lines"}`));
+				}
+			}
+			if (timerText) parts.push(theme.fg("dim", timerText));
+			if (result.details?.fullOutputPath) {
+				parts.push(theme.fg("muted", `Full output: ${result.details.fullOutputPath}`));
+			}
+			parts.push(`${theme.fg("dim", "(")}${keyHint("app.tools.expand", "to expand")}${theme.fg("dim", ")")}`);
+			component.addChild(new Text(`  ${parts.join(theme.fg("dim", " · "))}`, 0, 0));
+			return component;
+		}
+
 		if (calls.length > 0) {
 			const shown = options.expanded ? calls : calls.slice(-CALL_PREVIEW_COUNT);
 			const lines = shown.map((call) => formatCall(call, theme, options.expanded));
@@ -126,13 +174,6 @@ export const codemodeRenderers: Pick<
 			component.addChild(new Text(lines.join("\n"), 0, 0));
 		}
 
-		// Drop the "Script completed\nWall time ...\nOutput:\n" header. Rejected input (invalid options)
-		// has no header.
-		const [first, ...rest] = result.content;
-		const hasHeader = first?.type === "text" && SCRIPT_HEADER.test(first.text);
-		const output = options.isPartial
-			? ""
-			: getTextOutput({ ...result, content: hasHeader ? rest : result.content }, context.showImages).trim();
 		if (output) {
 			const color = context.isError ? "error" : "toolOutput";
 			const styled = replaceTabs(output)

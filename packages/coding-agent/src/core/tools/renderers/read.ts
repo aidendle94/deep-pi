@@ -29,9 +29,10 @@ function styledReadLineRange(args: ReadRenderArgs | undefined, theme: Theme): st
 	const range = formatReadLineRange(args?.offset, args?.limit);
 	return range ? theme.fg("warning", range) : "";
 }
-function formatReadCall(args: ReadRenderArgs | undefined, theme: Theme, cwd: string): string {
+function formatReadCall(args: ReadRenderArgs | undefined, theme: Theme, cwd: string, expanded: boolean): string {
 	const pathDisplay = renderToolPath(str(args?.file_path ?? args?.path), theme, cwd);
-	return `${theme.fg("toolTitle", theme.bold("read"))} ${pathDisplay}${styledReadLineRange(args, theme)}`;
+	const chevron = theme.fg("muted", expanded ? "▾ " : "▸ ");
+	return `${chevron}${theme.fg("toolTitle", theme.bold("read"))} ${pathDisplay}${styledReadLineRange(args, theme)}`;
 }
 function trimTrailingEmptyLines(lines: string[]): string[] {
 	let end = lines.length;
@@ -155,7 +156,9 @@ export const readRenderers: Pick<ToolDefinition<any, ReadToolDetails | undefined
 		const text = (context.lastComponent as Text | undefined) ?? new Text("", 0, 0);
 		const classification = !context.expanded ? getCompactReadClassification(args, context.cwd) : undefined;
 		text.setText(
-			classification ? formatCompactReadCall(classification, args, theme) : formatReadCall(args, theme, context.cwd),
+			classification
+				? formatCompactReadCall(classification, args, theme)
+				: formatReadCall(args, theme, context.cwd, context.expanded),
 		);
 		return text;
 	},

@@ -94,7 +94,7 @@ describe("codemode renderer", () => {
 		expect(text).toBe("The @options line must be followed by JavaScript source");
 	});
 
-	it("limits collapsed output to wrapped lines, not logical lines", () => {
+	it("collapses output to a compact summary line until expanded", () => {
 		const text = render(
 			{
 				content: [
@@ -105,13 +105,12 @@ describe("codemode renderer", () => {
 			},
 			false,
 			false,
-			50,
+			120,
 		);
-		const lines = text.split("\n");
-		expect(lines).toHaveLength(7);
-		expect(lines.slice(0, 5)).toEqual(Array(5).fill("x".repeat(50)));
-		expect(lines[5]).toMatch(/^\.\.\. \(15 more lines,/);
-		expect(lines[6]).toBe("Full output: /tmp/out.txt");
+		expect(text).toContain("1 line");
+		expect(text).toContain("Full output: /tmp/out.txt");
+		expect(text).toContain("to expand");
+		expect(text).not.toContain("x".repeat(50));
 	});
 
 	// #10708

@@ -6,7 +6,7 @@
  * tool definition, so the tool's public shape is unchanged.
  */
 
-import { Container, Spacer, Text } from "@earendil-works/pi-tui";
+import { Container, Text } from "@earendil-works/pi-tui";
 import { keyHint } from "../../../modes/interactive/components/keybinding-hints.ts";
 import { VisualLinePreview } from "../../../modes/interactive/components/visual-truncate.ts";
 import { theme } from "../../../modes/interactive/theme/theme.ts";
@@ -15,14 +15,23 @@ import type { BashToolDetails } from "../bash.ts";
 import { getTextOutput, invalidArgText, startToolTimer, str, toolTimerText } from "../render-utils.ts";
 import { DEFAULT_MAX_BYTES, formatSize } from "../truncate.ts";
 
-const BASH_PREVIEW_LINES = 5;
+const BASH_STREAMING_PREVIEW_LINES = 2;
 export const BASH_UPDATE_THROTTLE_MS = 100;
-function formatShellCall(args: { command?: string; timeout?: number } | undefined, prompt: string): string {
+function formatShellCall(
+	args: { command?: string; timeout?: number } | undefined,
+	prompt: string,
+	expanded: boolean,
+): string {
 	const command = str(args?.command);
 	const timeout = args?.timeout as number | undefined;
 	const timeoutSuffix = timeout ? theme.fg("muted", ` (timeout ${timeout}s)`) : "";
-	const commandDisplay = command === null ? invalidArgText(theme) : command ? command : theme.fg("toolOutput", "...");
-	return theme.fg("toolTitle", theme.bold(`${prompt} ${commandDisplay}`)) + timeoutSuffix;
+	const rawDisplay = command === null ? invalidArgText(theme) : command ? command : theme.fg("toolOutput", "...");
+	const commandDisplay =
+		!expanded && typeof command === "string" && (command.includes("\n") || command.length > 100)
+			? `${command.split("\n")[0].slice(0, 97)}…`
+			: rawDisplay;
+	const chevron = theme.fg("muted", expanded ? "▾ " : "▸ ");
+	return chevron + theme.fg("toolTitle", theme.bold(`${prompt} ${commandDisplay}`)) + timeoutSuffix;
 }
 function rebuildBashResultRenderComponent(
 	component: Container,
@@ -32,6 +41,7 @@ function rebuildBashResultRenderComponent(
 	},
 	options: ToolRenderResultOptions,
 	showImages: boolean,
+	isError: boolean,
 	timerText: string | undefined,
 ): void {
 	component.clear();
@@ -49,27 +59,54 @@ function rebuildBashResultRenderComponent(
 		}
 	}
 
+	const showFull = options.expanded || isError;
+	if (!showFull) {
+		const lines = output ? output.split("\n") : [];
+		if (options.isPartial) {
+			if (lines.length > 0) {
+				const styledOutput = lines.map((line) => theme.fg("toolOutput", line)).join("\n");
+				component.addChild(
+					new VisualLinePreview({
+						text: styledOutput,
+						maxVisualLines: BASH_STREAMING_PREVIEW_LINES,
+						keep: "end",
+						formatHint: (hidden) =>
+							theme.fg("muted", `... (${hidden} earlier lines,`) +
+							` ${keyHint("app.tools.expand", "to expand")}${theme.fg("muted", ")")}`,
+					}),
+				);
+			}
+			if (timerText) component.addChild(new Text(theme.fg("dim", `  ${timerText}`), 0, 0));
+			return;
+		}
+
+		// Completed & collapsed: keep it to a single clean summary line.
+		const parts: string[] = [];
+		if (lines.length === 1 && lines[0].length <= 80 && !truncation?.truncated) {
+			parts.push(theme.fg("toolOutput", lines[0]));
+		} else if (lines.length > 0) {
+			const totalLines = truncation?.totalLines ?? lines.length;
+			parts.push(theme.fg("muted", `${totalLines} ${totalLines === 1 ? "line" : "lines"}`));
+		}
+		if (timerText) {
+			parts.push(theme.fg("dim", timerText));
+		}
+		if (lines.length > 1 || (lines.length === 1 && lines[0].length > 80) || truncation?.truncated) {
+			parts.push(`${theme.fg("dim", "(")}${keyHint("app.tools.expand", "to expand")}${theme.fg("dim", ")")}`);
+		}
+		if (parts.length > 0) {
+			component.addChild(new Text(`  ${parts.join(theme.fg("dim", " · "))}`, 0, 0));
+		}
+		return;
+	}
+
 	if (output) {
 		const styledOutput = output
 			.split("\n")
 			.map((line) => theme.fg("toolOutput", line))
 			.join("\n");
 
-		if (options.expanded) {
-			component.addChild(new Text(`\n${styledOutput}`, 0, 0));
-		} else {
-			component.addChild(new Spacer(1));
-			component.addChild(
-				new VisualLinePreview({
-					text: styledOutput,
-					maxVisualLines: BASH_PREVIEW_LINES,
-					keep: "end",
-					formatHint: (hidden) =>
-						theme.fg("muted", `... (${hidden} earlier lines,`) +
-						` ${keyHint("app.tools.expand", "to expand")}${theme.fg("muted", ")")}`,
-				}),
-			);
-		}
+		component.addChild(new Text(`\n${styledOutput}`, 0, 0));
 	}
 
 	if (truncation?.truncated || fullOutputPath || fullOutputError) {
@@ -100,13 +137,22 @@ export function createShellRenderers(prompt: string): Pick<ToolDefinition<any, a
 		renderCall(args, _theme, context) {
 			startToolTimer(context);
 			const text = (context.lastComponent as Text | undefined) ?? new Text("", 0, 0);
-			text.setText(formatShellCall(args as { command?: string; timeout?: number } | undefined, prompt));
+			text.setText(
+				formatShellCall(args as { command?: string; timeout?: number } | undefined, prompt, context.expanded),
+			);
 			return text;
 		},
 		renderResult(result, options, _theme, context) {
 			const timerText = toolTimerText(context, options.isPartial);
 			const component = (context.lastComponent as Container | undefined) ?? new Container();
-			rebuildBashResultRenderComponent(component, result as any, options, context.showImages, timerText);
+			rebuildBashResultRenderComponent(
+				component,
+				result as any,
+				options,
+				context.showImages,
+				context.isError,
+				timerText,
+			);
 			component.invalidate();
 			return component;
 		},

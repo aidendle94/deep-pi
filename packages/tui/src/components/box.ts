@@ -62,6 +62,12 @@ export class Box implements Component {
 		this.invalidateCache();
 	}
 
+	setPaddingY(paddingY: number): void {
+		if (this.paddingY === paddingY) return;
+		this.paddingY = paddingY;
+		this.invalidateCache();
+	}
+
 	private invalidateCache(): void {
 		this.cache = undefined;
 		this.childLines = undefined;

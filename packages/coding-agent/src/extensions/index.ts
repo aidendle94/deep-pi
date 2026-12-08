@@ -1,4 +1,5 @@
 import type { InlineExtension } from "../core/extensions/types.ts";
+import bgTasksExtension from "./bg-tasks/index.ts";
 import codemodeExtension from "./codemode/index.ts";
 import deepSeekLocalExtension from "./deepseek-local/index.ts";
 import llamaExtension from "./llama/index.ts";
@@ -10,6 +11,7 @@ import toolSearchExtension from "./tool-search/index.ts";
 
 export const builtInExtensions: InlineExtension[] = [
 	{ name: "deepseek-local", factory: deepSeekLocalExtension, replaceable: true, builtin: true },
+	{ name: "bg-tasks", factory: bgTasksExtension, replaceable: true, builtin: true },
 	{ name: "subagent", factory: subagentExtension, replaceable: true, builtin: true },
 	{ name: "swarm", factory: swarmExtension, replaceable: true, builtin: true },
 	{ name: "swarm-worker", factory: swarmWorkerExtension, builtin: true },
