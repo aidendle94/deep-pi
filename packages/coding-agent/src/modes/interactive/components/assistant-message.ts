@@ -17,16 +17,31 @@ const OSC133_ZONE_END = "\x1b]133;B\x07";
 const OSC133_ZONE_FINAL = "\x1b]133;C\x07";
 const DEFAULT_HIDDEN_THINKING_LABEL = "Thinking...";
 
-function formatCollapsedThinkingLine(
-	label: string,
-	thinking: string,
-	isStreaming: boolean,
-	isActiveRun: boolean,
-): string {
+function countWordsRange(
+	text: string,
+	startIndex: number,
+	initialWords: number,
+	initialInWord: boolean,
+): { words: number; inWord: boolean } {
+	let words = initialWords;
+	let inWord = initialInWord;
+	for (let i = startIndex; i < text.length; i++) {
+		const code = text.charCodeAt(i);
+		const isSpace = code === 32 || code === 9 || code === 10 || code === 13 || code === 12 || code === 11;
+		if (isSpace) {
+			inWord = false;
+		} else if (!inWord) {
+			inWord = true;
+			words++;
+		}
+	}
+	return { words, inWord };
+}
+
+function formatCollapsedThinkingLine(label: string, words: number, isStreaming: boolean, isActiveRun: boolean): string {
 	if (label !== DEFAULT_HIDDEN_THINKING_LABEL) {
 		return theme.italic(theme.fg("thinkingText", label));
 	}
-	const words = thinking.split(/\s+/).filter(Boolean).length;
 	const unit = words === 1 ? "word" : "words";
 	const heading = isStreaming && isActiveRun ? "Thinking..." : "Thought";
 	return (
@@ -59,6 +74,7 @@ export class AssistantMessageComponent extends Container {
 	private messageId?: string;
 	private timestamp?: string;
 	private thinkingVisibilityOverrides = new Map<number, boolean>();
+	private thinkingWordCache = new Map<number, { length: number; words: number; inWord: boolean; head: string }>();
 	private markdownSlots: MarkdownSlot[] = [];
 	private zoneLines?: { source: readonly string[]; lines: string[] };
 
@@ -216,9 +232,35 @@ export class AssistantMessageComponent extends Container {
 				}
 				const thinking = thinkingBlocks.join("\n\n");
 				const isActiveRun = i === message.content.length - 1;
+				let collapsedWords = 0;
+				if (hidden && this.hiddenThinkingLabel === DEFAULT_HIDDEN_THINKING_LABEL) {
+					const head = thinking.slice(0, 16);
+					const cached = this.thinkingWordCache.get(runIndex);
+					if (cached && thinking.length >= cached.length && cached.head === head) {
+						const updated = countWordsRange(thinking, cached.length, cached.words, cached.inWord);
+						collapsedWords = updated.words;
+						cached.length = thinking.length;
+						cached.words = updated.words;
+						cached.inWord = updated.inWord;
+					} else {
+						const fresh = countWordsRange(thinking, 0, 0, false);
+						collapsedWords = fresh.words;
+						this.thinkingWordCache.set(runIndex, {
+							length: thinking.length,
+							words: fresh.words,
+							inWord: fresh.inWord,
+							head,
+						});
+					}
+				}
 				const thinkingComponent = hidden
 					? new Text(
-							formatCollapsedThinkingLine(this.hiddenThinkingLabel, thinking, this.isStreaming, isActiveRun),
+							formatCollapsedThinkingLine(
+								this.hiddenThinkingLabel,
+								collapsedWords,
+								this.isStreaming,
+								isActiveRun,
+							),
 							this.outputPad,
 							0,
 						)

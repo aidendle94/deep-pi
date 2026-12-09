@@ -89,6 +89,8 @@ export function configureHttpDispatcher(timeoutMs: number = DEFAULT_HTTP_IDLE_TI
 			// Keep HTTP origins on CONNECT tunnels as they were before Undici 8.7.
 			proxyTunnel: true,
 			bodyTimeout: normalizedTimeoutMs,
+			keepAliveTimeout: 60_000,
+			keepAliveMaxTimeout: 300_000,
 			connect: {
 				autoSelectFamilyAttemptTimeout: DEFAULT_AUTO_SELECT_FAMILY_ATTEMPT_TIMEOUT_MS,
 			},

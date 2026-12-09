@@ -6,7 +6,7 @@
 
 import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, rmSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import type { WorkspaceMode } from "./types.ts";
 
@@ -43,11 +43,36 @@ async function runGit(cwd: string, args: string[]): Promise<{ stdout: string; st
 	return { stdout: result.stdout.trim(), stderr: result.stderr.trim() };
 }
 
+/** Fast zero-subprocess upward `.git` lookup for `inherit` mode. */
+function findGitRootSync(cwd: string): string | undefined {
+	let current = resolve(cwd);
+	while (true) {
+		if (existsSync(join(current, ".git"))) return current;
+		const parent = dirname(current);
+		if (parent === current) return undefined;
+		current = parent;
+	}
+}
+
 /** Return the git repository root for `cwd`, or `undefined` if `cwd` is not inside a git work tree. */
 export async function detectGitRepoRoot(cwd: string): Promise<string | undefined> {
 	try {
 		const { stdout } = await runGit(cwd, ["rev-parse", "--show-toplevel"]);
 		return stdout || undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+/** Resolve git root and HEAD commit in a single subprocess. */
+async function detectGitRootAndHead(cwd: string): Promise<{ repoRoot: string; baseCommit: string } | undefined> {
+	try {
+		const { stdout } = await runGit(cwd, ["rev-parse", "--show-toplevel", "HEAD"]);
+		const lines = stdout.split("\n");
+		if (lines.length >= 2 && lines[0] && lines[1]) {
+			return { repoRoot: lines[0], baseCommit: lines[1] };
+		}
+		return undefined;
 	} catch {
 		return undefined;
 	}
@@ -73,16 +98,16 @@ export async function prepareWorkerWorkspace(options: {
 }): Promise<PreparedWorkspace> {
 	const resolvedCwd = resolve(options.baseCwd);
 	if (options.mode === "inherit") {
-		const repoRoot = (await detectGitRepoRoot(resolvedCwd)) ?? resolvedCwd;
+		const repoRoot = findGitRootSync(resolvedCwd) ?? resolvedCwd;
 		return { mode: "inherit", cwd: resolvedCwd, repoRoot };
 	}
 
-	const repoRoot = await detectGitRepoRoot(resolvedCwd);
-	if (!repoRoot) {
+	const gitInfo = await detectGitRootAndHead(resolvedCwd);
+	if (!gitInfo) {
 		return { mode: "inherit", cwd: resolvedCwd, repoRoot: resolvedCwd };
 	}
 
-	const { stdout: baseCommit } = await runGit(repoRoot, ["rev-parse", "HEAD"]);
+	const { repoRoot, baseCommit } = gitInfo;
 	const safeRun = safeSegment(options.runId);
 	const safeWorker = safeSegment(options.workerId);
 	const branchName = `pi-worker/${safeRun}/${safeWorker}`;
@@ -97,14 +122,17 @@ export async function prepareWorkerWorkspace(options: {
 		}
 	}
 
-	// Reset stale branch name if left over from an aborted run with the same id.
 	try {
-		await runGit(repoRoot, ["branch", "-D", branchName]);
+		await runGit(repoRoot, ["worktree", "add", "-b", branchName, worktreePath, baseCommit]);
 	} catch {
-		// Branch did not exist.
+		// Retry once after clearing any stale branch from an aborted run with the same id.
+		try {
+			await runGit(repoRoot, ["branch", "-D", branchName]);
+		} catch {
+			// Branch did not exist; rethrow original worktree error via retry.
+		}
+		await runGit(repoRoot, ["worktree", "add", "-b", branchName, worktreePath, baseCommit]);
 	}
-
-	await runGit(repoRoot, ["worktree", "add", "-b", branchName, worktreePath, baseCommit]);
 	return {
 		mode: "worktree",
 		cwd: worktreePath,
@@ -139,12 +167,13 @@ export async function diffWorkerWorktree(workspace: PreparedWorkspace): Promise<
 	if (workspace.mode !== "worktree" || !workspace.worktreePath || !workspace.branchName || !workspace.baseCommit) {
 		throw new Error("Workspace is not a git worktree");
 	}
-	const { stdout: porcelain } = await runGit(workspace.worktreePath, ["status", "--porcelain"]);
+	const [{ stdout: porcelain }, { stdout: names }, { stdout: stat }, { stdout: patch }] = await Promise.all([
+		runGit(workspace.worktreePath, ["status", "--porcelain"]),
+		runGit(workspace.worktreePath, ["diff", "--name-only", workspace.baseCommit]),
+		runGit(workspace.worktreePath, ["diff", "--stat", workspace.baseCommit]),
+		runGit(workspace.worktreePath, ["diff", workspace.baseCommit]),
+	]);
 	const uncommittedCount = porcelain ? porcelain.split("\n").filter(Boolean).length : 0;
-
-	const { stdout: names } = await runGit(workspace.worktreePath, ["diff", "--name-only", workspace.baseCommit]);
-	const { stdout: stat } = await runGit(workspace.worktreePath, ["diff", "--stat", workspace.baseCommit]);
-	const { stdout: patch } = await runGit(workspace.worktreePath, ["diff", workspace.baseCommit]);
 
 	return {
 		branchName: workspace.branchName,

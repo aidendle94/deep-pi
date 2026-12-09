@@ -84,9 +84,15 @@ function getRenderablePreviewInput(args: RenderableEditArgs | undefined): { path
 function formatDiffStat(diff: string, theme: Theme): string {
 	let added = 0;
 	let removed = 0;
-	for (const line of diff.split("\n")) {
-		if (line.startsWith("+")) added++;
-		else if (line.startsWith("-")) removed++;
+	let pos = 0;
+	const len = diff.length;
+	while (pos < len) {
+		const ch = diff.charCodeAt(pos);
+		if (ch === 43) added++;
+		else if (ch === 45) removed++;
+		const next = diff.indexOf("\n", pos);
+		if (next === -1) break;
+		pos = next + 1;
 	}
 	const parts: string[] = [];
 	if (added > 0) parts.push(theme.fg("success", `+${added}`));

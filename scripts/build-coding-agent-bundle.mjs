@@ -160,7 +160,7 @@ const mainResult = await build({
 	entryPoints: {
 		"cli-runtime": join(codingAgentDistDir, "cli.js"),
 		index: join(codingAgentDistDir, "index.js"),
-		"rpc-entry": join(codingAgentDistDir, "rpc-entry.js"),
+		"rpc-runtime": join(codingAgentDistDir, "rpc-entry.js"),
 	},
 	outdir: bundleDir,
 	chunkNames: "chunks/[name]-[hash]",
@@ -250,10 +250,18 @@ import { createRequire, enableCompileCache } from "node:module";
 enableCompileCache();
 createRequire(import.meta.url)("./cli-runtime.js");
 `;
+const rpcLauncher = `#!/usr/bin/env node
+import { createRequire, enableCompileCache, flushCompileCache } from "node:module";
+
+enableCompileCache();
+createRequire(import.meta.url)("./rpc-runtime.js");
+setTimeout(() => flushCompileCache?.(), 0).unref();
+`;
 writeFileSync(join(bundleDir, "cli.js"), cliLauncher);
+writeFileSync(join(bundleDir, "rpc-entry.js"), rpcLauncher);
 chmodSync(join(bundleDir, "cli.js"), 0o755);
 chmodSync(join(bundleDir, "rpc-entry.js"), 0o755);
 
-const files = new Set(metafiles.flatMap((metafile) => Object.keys(metafile.outputs))).size + 1;
-const mib = (outputBytes(metafiles) + cliLauncher.length) / (1024 * 1024);
+const files = new Set(metafiles.flatMap((metafile) => Object.keys(metafile.outputs))).size + 2;
+const mib = (outputBytes(metafiles) + cliLauncher.length + rpcLauncher.length) / (1024 * 1024);
 console.log(`Built ${relative(repoRoot, bundleDir)} (${files} files, ${mib.toFixed(1)} MiB)`);

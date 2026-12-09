@@ -30,7 +30,7 @@ export {
 	type DeepSeekLocalProviderController,
 } from "./provider.ts";
 
-export const DEFAULT_MAX_RETAINED_TOOL_IMAGES = 2;
+export const DEFAULT_MAX_RETAINED_TOOL_IMAGES = 4;
 const PRUNED_IMAGE_PLACEHOLDER = "[earlier image omitted to preserve context and KV cache; re-read if needed]";
 
 function resolveMaxRetainedToolImages(): number {
@@ -41,26 +41,27 @@ function resolveMaxRetainedToolImages(): number {
 }
 
 /**
- * Strip stale `image` blocks from older `toolResult` messages so accumulated screenshots never
- * exhaust the local server's `--max-image-rows-in-flight` budget or break APC prefix caching.
+ * Strip `image` blocks from `toolResult` messages once the model has already seen them so text-only
+ * follow-up turns stay 100% text-only and hit APC prefix caching (<0.15s) instead of cold-prefilling
+ * because of stale images in history (and never exhaust `--max-image-rows-in-flight`).
  *
- * Keeps at most `maxRetainedImages` most recent tool-result images from the active user turn
- * (after the latest `user` message), and omits all tool-result images from earlier user turns.
- * Returns `undefined` when no images need pruning (zero allocation on text-only turns).
+ * Keeps at most `maxRetainedImages` images ONLY inside the trailing unread `toolResult` batch at the
+ * end of `messages` (after the latest non-`toolResult` message). Every earlier `toolResult` image
+ * is replaced with a compact text placeholder. Returns `undefined` when nothing changes.
  */
 export function pruneStaleToolImages(
 	messages: readonly AgentMessage[],
 	maxRetainedImages = DEFAULT_MAX_RETAINED_TOOL_IMAGES,
 ): AgentMessage[] | undefined {
-	let lastUserIdx = -1;
+	let lastNonToolIdx = -1;
 	for (let i = messages.length - 1; i >= 0; i--) {
-		if (messages[i]?.role === "user") {
-			lastUserIdx = i;
+		if (messages[i]?.role !== "toolResult") {
+			lastNonToolIdx = i;
 			break;
 		}
 	}
 
-	let keptInActiveTurn = 0;
+	let keptInTrailingBatch = 0;
 	let mutated = false;
 	const replacements = new Map<number, AgentMessage>();
 
@@ -77,14 +78,14 @@ export function pruneStaleToolImages(
 		}
 		if (!hasImage) continue;
 
-		const inActiveTurn = i > lastUserIdx;
+		const inTrailingUnreadBatch = i > lastNonToolIdx;
 		let msgChanged = false;
 		// Walk content from last to first so when a single toolResult holds multiple images, the latest survive.
 		const nextContent = [...content];
 		for (let j = nextContent.length - 1; j >= 0; j--) {
 			if (nextContent[j]?.type !== "image") continue;
-			if (inActiveTurn && keptInActiveTurn < maxRetainedImages) {
-				keptInActiveTurn++;
+			if (inTrailingUnreadBatch && keptInTrailingBatch < maxRetainedImages) {
+				keptInTrailingBatch++;
 			} else {
 				nextContent[j] = { type: "text", text: PRUNED_IMAGE_PLACEHOLDER };
 				msgChanged = true;

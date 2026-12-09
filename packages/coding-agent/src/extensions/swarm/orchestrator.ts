@@ -436,7 +436,7 @@ export class SwarmOrchestrator {
 
 		const wakeParent = options.wait !== true;
 
-		for (const spec of specs) {
+		const prepared = specs.map((spec) => {
 			const role = spec.agent === "verifier" ? "verifier" : "worker";
 			const preId = `${spec.agent}-${spec.taskId}`;
 			const alias = run.aliases.assign(preId, role);
@@ -488,43 +488,55 @@ export class SwarmOrchestrator {
 					? ["", `### Required Verification Oracle\nRun and satisfy: \`${spec.oracleCommand}\``]
 					: []),
 				"",
-				"Be concise and fast: inspect only files in your boundary, implement & verify with the oracle command, publish ONE concise `board_publish` summary, and call `report_done` immediately.",
+				"Be concise and fast: inspect only files in your boundary, batch independent tool calls in one turn, implement & verify with the oracle command, publish ONE concise `board_publish` summary, and call `report_done` immediately.",
 			].join("\n");
 
-			const record = await this.subagents.spawnBackground(
-				{
-					agent: spec.agent,
-					task: taskBrief,
-					cwd: run.cwd,
-					provider: spec.provider,
-					model: spec.model,
-					thinkingLevel: spec.thinkingLevel,
-					workspaceMode: spec.workspaceMode,
-					isolation: spec.isolation,
-					networkPolicy: spec.networkPolicy,
-					sharedPrefix: run.sharedPrefix,
-					swarmSocketPath: run.ipcServer.socketPath,
-					swarmWorkerToken: token,
-					swarmAlias: alias,
-					budget: spec.maxTurns ? { maxTurns: spec.maxTurns } : undefined,
-					usageKind: "swarm",
-				},
-				ctx,
-				{
-					wakeParentOnSettle: wakeParent,
-					onSettled: (result) => {
-						run.ipcServer.revokeWorker(preId);
-						run.substrate.logCoordEvent("wakeup", alias, "coordinator", {
-							workerId: result.workerId,
-							status: result.status,
-							turns: result.usage.turns,
-							totalTokens: result.usage.totalTokens,
-							cacheRead: result.usage.cacheRead,
-						});
-						this.notify();
+			return { spec, preId, alias, taskKey, token, taskBrief };
+		});
+
+		// Prepare worktrees and boot all workers in the batch concurrently.
+		const records = await Promise.all(
+			prepared.map(({ spec, preId, alias, token, taskBrief }) =>
+				this.subagents.spawnBackground(
+					{
+						agent: spec.agent,
+						task: taskBrief,
+						cwd: run.cwd,
+						provider: spec.provider,
+						model: spec.model,
+						thinkingLevel: spec.thinkingLevel,
+						workspaceMode: spec.workspaceMode,
+						isolation: spec.isolation,
+						networkPolicy: spec.networkPolicy,
+						sharedPrefix: run.sharedPrefix,
+						swarmSocketPath: run.ipcServer.socketPath,
+						swarmWorkerToken: token,
+						swarmAlias: alias,
+						budget: spec.maxTurns ? { maxTurns: spec.maxTurns } : undefined,
+						usageKind: "swarm",
 					},
-				},
-			);
+					ctx,
+					{
+						wakeParentOnSettle: wakeParent,
+						onSettled: (result) => {
+							run.ipcServer.revokeWorker(preId);
+							run.substrate.logCoordEvent("wakeup", alias, "coordinator", {
+								workerId: result.workerId,
+								status: result.status,
+								turns: result.usage.turns,
+								totalTokens: result.usage.totalTokens,
+								cacheRead: result.usage.cacheRead,
+							});
+							this.notify();
+						},
+					},
+				),
+			),
+		);
+
+		for (let i = 0; i < prepared.length; i++) {
+			const { alias, taskKey } = prepared[i]!;
+			const record = records[i]!;
 
 			run.workers.set(record.workerId, {
 				workerId: record.workerId,

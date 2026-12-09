@@ -269,8 +269,11 @@ export class SubagentManager {
 	/** Run a single foreground isolated subagent and dispose its process after settling (preserving worktree if changed). */
 	async runSingle(request: RunWorkerRequest, ctx: ExtensionContext, signal?: AbortSignal): Promise<WorkerRunResult> {
 		const record = await this.createManagedWorker(request, ctx, false);
-		const lease = await this.scheduler.acquire(signal);
+		let lease: Awaited<ReturnType<InferenceSlotScheduler["acquire"]>> | undefined;
 		try {
+			// Overlap RPC process boot with APC prefix stagger / slot acquisition so the worker is warm on grant.
+			const [acquired] = await Promise.all([this.scheduler.acquire(signal), record.worker.start()]);
+			lease = acquired;
 			const result = await record.worker.runPrompt(request.task, {
 				signal,
 				worktreePath: record.workspace.worktreePath,
@@ -288,7 +291,7 @@ export class SubagentManager {
 			this.notifyChange();
 			return result;
 		} finally {
-			lease.release();
+			lease?.release();
 			await record.worker.stop();
 		}
 	}
@@ -353,8 +356,10 @@ export class SubagentManager {
 		const wakeParent = options.wakeParentOnSettle !== false;
 
 		const runPromise = (async (): Promise<WorkerRunResult> => {
-			const lease = await this.scheduler.acquire();
+			let lease: Awaited<ReturnType<InferenceSlotScheduler["acquire"]>> | undefined;
 			try {
+				const [acquired] = await Promise.all([this.scheduler.acquire(), record.worker.start()]);
+				lease = acquired;
 				const result = await record.worker.runPrompt(request.task, {
 					worktreePath: record.workspace.worktreePath,
 					worktreeBranch: record.workspace.branchName,
@@ -398,7 +403,7 @@ export class SubagentManager {
 
 				return result;
 			} finally {
-				lease.release();
+				lease?.release();
 			}
 		})();
 

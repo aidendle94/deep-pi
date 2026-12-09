@@ -36,6 +36,37 @@ function extractTargetPath(info: ToolExecutionSummaryInfo): string | undefined {
 	return raw ? formatPathRelativeToCwdOrAbsolute(raw, info.cwd) : undefined;
 }
 
+function countTrimmedLines(text: string): number {
+	let end = text.length;
+	while (end > 0) {
+		const c = text.charCodeAt(end - 1);
+		if (c === 10 || c === 13 || c === 32 || c === 9) end--;
+		else break;
+	}
+	if (end === 0) return 0;
+	let lines = 1;
+	for (let i = 0; i < end; i++) {
+		if (text.charCodeAt(i) === 10) lines++;
+	}
+	return lines;
+}
+
+function countDiffChanges(diff: string): { added: number; removed: number } {
+	let added = 0;
+	let removed = 0;
+	let pos = 0;
+	const len = diff.length;
+	while (pos < len) {
+		const ch = diff.charCodeAt(pos);
+		if (ch === 43) added++;
+		else if (ch === 45) removed++;
+		const next = diff.indexOf("\n", pos);
+		if (next === -1) break;
+		pos = next + 1;
+	}
+	return { added, removed };
+}
+
 function formatChildDetail(info: ToolExecutionSummaryInfo): string {
 	const args = asRecord(info.args);
 	const path = extractTargetPath(info);
@@ -45,7 +76,7 @@ function formatChildDetail(info: ToolExecutionSummaryInfo): string {
 			return path ?? "(file)";
 		case "write": {
 			const content = typeof args?.content === "string" ? args.content : undefined;
-			const lineCount = content ? content.replace(/\r/g, "").trimEnd().split("\n").length : 0;
+			const lineCount = content ? countTrimmedLines(content) : 0;
 			const stat =
 				lineCount > 0
 					? theme.fg(
@@ -59,12 +90,7 @@ function formatChildDetail(info: ToolExecutionSummaryInfo): string {
 			const details = asRecord(info.details);
 			const diff = typeof details?.diff === "string" ? details.diff : undefined;
 			if (!diff) return path ?? "(file)";
-			let added = 0;
-			let removed = 0;
-			for (const line of diff.split("\n")) {
-				if (line.startsWith("+")) added++;
-				else if (line.startsWith("-")) removed++;
-			}
+			const { added, removed } = countDiffChanges(diff);
 			const parts: string[] = [];
 			if (added > 0) parts.push(theme.fg("success", `+${added}`));
 			if (removed > 0) parts.push(theme.fg("error", `-${removed}`));
@@ -105,7 +131,7 @@ function formatChildDetail(info: ToolExecutionSummaryInfo): string {
 		}
 		case "codemode": {
 			const code = typeof args?.code === "string" ? args.code : "";
-			const lines = code ? code.replace(/\r/g, "").trimEnd().split("\n").length : 0;
+			const lines = code ? countTrimmedLines(code) : 0;
 			return lines > 0 ? `${lines} ${lines === 1 ? "line" : "lines"}` : "script";
 		}
 		default: {
@@ -204,14 +230,12 @@ export class ToolGroupComponent extends Container {
 
 	addTool(tool: ToolExecutionComponent): void {
 		tool.setOnStateChange(() => {
+			// Defer rebuild until the next render() frame so high-frequency streaming deltas coalesce.
 			this.dirty = true;
-			if (this.tools.length >= 2) {
-				this.rebuild();
-			}
 		});
 		this.tools.push(tool);
 		this.syncChildPresentation();
-		this.rebuild();
+		this.dirty = true;
 	}
 
 	getToolCount(): number {

@@ -79,7 +79,7 @@ describe("deepseek-local provider & client", () => {
 		expect(resolved?.auth.baseUrl).toBe("http://192.168.50.176:8000/v1");
 	});
 
-	test("prunes stale tool-result images from earlier turns and caps active-turn screenshots", () => {
+	test("keeps only trailing unread tool-result images and strips them as soon as the model replies", () => {
 		const imgResult = (id: string, label: string): AgentMessage => ({
 			role: "toolResult",
 			toolCallId: id,
@@ -96,32 +96,73 @@ describe("deepseek-local provider & client", () => {
 			content: [{ type: "text", text }],
 			timestamp: 1,
 		});
-
-		// Within cap in the active turn -> returns undefined (no allocation).
-		const small: AgentMessage[] = [userMsg("check page"), imgResult("c1", "a.png"), imgResult("c2", "b.png")];
-		expect(pruneStaleToolImages(small, 2)).toBeUndefined();
-
-		// Earlier user turn screenshots are stripped; active turn keeps only the newest 2.
-		const messages: AgentMessage[] = [
-			userMsg("turn 1"),
-			imgResult("c1", "old-1.png"),
-			imgResult("c2", "old-2.png"),
-			userMsg("turn 2"),
-			imgResult("c3", "active-1.png"),
-			imgResult("c4", "active-2.png"),
-			imgResult("c5", "active-3.png"),
-		];
-		const pruned = pruneStaleToolImages(messages, 2);
-		expect(pruned).toBeDefined();
-		if (!pruned) return;
-
+		const asstMsg = (text: string): AgentMessage => ({
+			role: "assistant",
+			content: [{ type: "text", text }],
+			api: "openai-completions",
+			provider: DEEPSEEK_LOCAL_PROVIDER_ID,
+			model: DEFAULT_DEEPSEEK_MODEL_ID,
+			usage: {
+				input: 0,
+				output: 0,
+				cacheRead: 0,
+				cacheWrite: 0,
+				totalTokens: 0,
+				cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+			},
+			stopReason: "toolUse",
+			timestamp: 1,
+		});
 		const hasImage = (m: AgentMessage) => m.role === "toolResult" && m.content.some((part) => part.type === "image");
-		expect(hasImage(pruned[1]!)).toBe(false);
-		expect(hasImage(pruned[2]!)).toBe(false);
-		expect(hasImage(pruned[4]!)).toBe(false);
-		expect(hasImage(pruned[5]!)).toBe(true);
-		expect(hasImage(pruned[6]!)).toBe(true);
+
+		// Trailing unread batch within cap -> untouched (returns undefined, zero allocation).
+		const unread: AgentMessage[] = [
+			userMsg("inspect"),
+			asstMsg(""),
+			imgResult("c1", "a.png"),
+			imgResult("c2", "b.png"),
+		];
+		expect(pruneStaleToolImages(unread, 4)).toBeUndefined();
+
+		// Once the assistant responds and runs a text follow-up tool, earlier screenshots are stripped immediately
+		// so text-only follow-ups hit APC prefix caching (<0.15s) instead of cold vision prefill.
+		const followUp: AgentMessage[] = [
+			userMsg("inspect"),
+			asstMsg(""),
+			imgResult("c1", "seen-1.png"),
+			imgResult("c2", "seen-2.png"),
+			asstMsg("fixing spacing now"),
+			{
+				role: "toolResult",
+				toolCallId: "c3",
+				toolName: "edit",
+				content: [{ type: "text", text: "edited styles.css" }],
+				isError: false,
+				timestamp: 1,
+			},
+		];
+		const prunedFollowUp = pruneStaleToolImages(followUp, 4);
+		expect(prunedFollowUp).toBeDefined();
+		expect(hasImage(prunedFollowUp![2]!)).toBe(false);
+		expect(hasImage(prunedFollowUp![3]!)).toBe(false);
+
+		// Trailing unread batch exceeding cap keeps only the newest `maxRetainedImages`.
+		const capped: AgentMessage[] = [
+			userMsg("inspect"),
+			asstMsg(""),
+			imgResult("c1", "old.png"),
+			asstMsg("checking more"),
+			imgResult("c2", "new-1.png"),
+			imgResult("c3", "new-2.png"),
+			imgResult("c4", "new-3.png"),
+		];
+		const prunedCapped = pruneStaleToolImages(capped, 2);
+		expect(prunedCapped).toBeDefined();
+		expect(hasImage(prunedCapped![2]!)).toBe(false);
+		expect(hasImage(prunedCapped![4]!)).toBe(false);
+		expect(hasImage(prunedCapped![5]!)).toBe(true);
+		expect(hasImage(prunedCapped![6]!)).toBe(true);
 		// Original messages are untouched.
-		expect(hasImage(messages[1]!)).toBe(true);
+		expect(hasImage(capped[2]!)).toBe(true);
 	});
 });

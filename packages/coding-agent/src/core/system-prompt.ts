@@ -99,6 +99,12 @@ function buildRules(
 		rules.push(normalized);
 	};
 
+	if (selectedTools.length > 0) {
+		addRule(
+			"PARALLEL TOOL BATCHING (REQUIRED): Whenever 2+ tool calls do not depend on each other's output, emit them ALL in the SAME assistant turn — never issue independent read, write, edit, bash, grep, or find calls one per turn (e.g. read all target files or screenshots together in one turn; write configs and independent source files together in one turn).",
+		);
+	}
+
 	const hasBash = selectedTools.includes("bash");
 	const hasPowerShell = selectedTools.includes("powershell");
 	const hasGrep = selectedTools.includes("grep");
@@ -117,11 +123,6 @@ function buildRules(
 
 	for (const name of selectedTools) {
 		for (const rule of toolGuidelines[name] ?? []) addRule(rule);
-	}
-	if (selectedTools.length > 0) {
-		addRule(
-			"Batch independent tool calls in a single turn: emit multiple parallel read, write, edit, bash, grep, or find calls together instead of one per turn (e.g. read all related files at once, or write HTML/CSS/JS files in the same turn).",
-		);
 	}
 	for (const rule of promptGuidelines) addRule(rule);
 	addRule("Be concise in your responses");

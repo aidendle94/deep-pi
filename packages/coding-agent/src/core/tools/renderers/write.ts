@@ -105,6 +105,20 @@ function trimTrailingEmptyLines(lines: readonly string[]): string[] {
 	}
 	return lines.slice(0, end);
 }
+function countNonTrailingBlankLines(text: string): number {
+	let end = text.length;
+	while (end > 0) {
+		const c = text.charCodeAt(end - 1);
+		if (c === 10 || c === 13) end--;
+		else break;
+	}
+	if (end === 0) return 0;
+	let lines = 1;
+	for (let i = 0; i < end; i++) {
+		if (text.charCodeAt(i) === 10) lines++;
+	}
+	return lines;
+}
 function formatWriteCall(
 	args: { path?: string; file_path?: string; content?: string } | undefined,
 	options: ToolRenderResultOptions & { argsComplete?: boolean },
@@ -122,9 +136,8 @@ function formatWriteCall(
 	if (fileContent === null) {
 		text += `\n\n${theme.fg("error", "[invalid content arg - expected string]")}`;
 	} else if (fileContent) {
-		const rawLines = trimTrailingEmptyLines(normalizeDisplayText(fileContent).split("\n"));
-		const totalLines = rawLines.length;
 		if (!options.expanded) {
+			const totalLines = countNonTrailingBlankLines(fileContent);
 			const unit = totalLines === 1 ? "line" : "lines";
 			const verb = options.argsComplete === false ? "writing " : "";
 			text += theme.fg("muted", ` · ${verb}${totalLines} ${unit}`);
@@ -133,6 +146,7 @@ function formatWriteCall(
 			}
 			return text;
 		}
+		const rawLines = trimTrailingEmptyLines(normalizeDisplayText(fileContent).split("\n"));
 		const lang = rawPath ? getLanguageFromPath(rawPath) : undefined;
 		const renderedLines = lang
 			? (cache?.highlightedLines ?? highlighter.highlight(replaceTabs(normalizeDisplayText(fileContent)), lang))

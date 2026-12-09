@@ -67,14 +67,14 @@ describe("bg-tasks and parallel batching rules", () => {
 		expect(completed).toHaveLength(0);
 	});
 
-	test("includes parallel tool batching guidance in the default system prompt when tools are selected", () => {
+	test("includes parallel tool batching guidance as top rule when tools are selected", () => {
 		const withTools = buildSystemPrompt({
 			selectedTools: ["read", "write", "edit", "bash"],
 			contextFiles: [],
 			skills: [],
 			cwd: process.cwd(),
 		});
-		expect(withTools).toContain("Batch independent tool calls in a single turn");
+		expect(withTools).toContain("<rules>\n- PARALLEL TOOL BATCHING (REQUIRED):");
 
 		const emptyTools = buildSystemPrompt({
 			selectedTools: [],
@@ -82,6 +82,6 @@ describe("bg-tasks and parallel batching rules", () => {
 			skills: [],
 			cwd: process.cwd(),
 		});
-		expect(emptyTools).not.toContain("Batch independent tool calls in a single turn");
+		expect(emptyTools).not.toContain("PARALLEL TOOL BATCHING");
 	});
 });
