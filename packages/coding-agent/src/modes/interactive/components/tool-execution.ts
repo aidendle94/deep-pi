@@ -28,6 +28,21 @@ export interface ToolExecutionOptions {
 	outputPad?: number;
 }
 
+export interface ToolExecutionSummaryInfo {
+	toolName: string;
+	toolCallId: string;
+	args: unknown;
+	cwd: string;
+	executionStarted: boolean;
+	argsComplete: boolean;
+	isPartial: boolean;
+	hasResult: boolean;
+	isError: boolean;
+	durationMs?: number;
+	resultText: string;
+	details?: unknown;
+}
+
 export class ToolExecutionComponent extends Container {
 	private contentBox: Box;
 	private contentText: Text;
@@ -63,6 +78,9 @@ export class ToolExecutionComponent extends Container {
 		durationMs?: number;
 	};
 	private hideComponent = false;
+	private topSpacer: Spacer;
+	private showTopSpacer = true;
+	private onStateChange?: () => void;
 
 	constructor(
 		toolName: string,
@@ -84,7 +102,8 @@ export class ToolExecutionComponent extends Container {
 		this.ui = ui;
 		this.cwd = cwd;
 
-		this.addChild(new Spacer(1));
+		this.topSpacer = new Spacer(1);
+		this.addChild(this.topSpacer);
 
 		// Always create all shell variants. contentBox is used for default renderer-based composition.
 		// selfRenderContainer is used when the tool renders its own framing.
@@ -189,18 +208,21 @@ export class ToolExecutionComponent extends Container {
 	updateArgs(args: any): void {
 		this.args = args;
 		this.argsPending = true;
+		this.onStateChange?.();
 		this.ui.requestRender();
 	}
 
 	markExecutionStarted(): void {
 		this.executionStarted = true;
 		this.updateDisplay();
+		this.onStateChange?.();
 		this.ui.requestRender();
 	}
 
 	setArgsComplete(): void {
 		this.argsComplete = true;
 		this.updateDisplay();
+		this.onStateChange?.();
 		this.ui.requestRender();
 	}
 
@@ -217,6 +239,41 @@ export class ToolExecutionComponent extends Container {
 		this.result = result;
 		this.isPartial = isPartial;
 		this.updateDisplay();
+		this.onStateChange?.();
+	}
+
+	setOnStateChange(listener: (() => void) | undefined): void {
+		this.onStateChange = listener;
+	}
+
+	setTopSpacer(visible: boolean): void {
+		if (this.showTopSpacer === visible) return;
+		this.showTopSpacer = visible;
+		if (visible) {
+			if (!this.children.includes(this.topSpacer)) {
+				this.children.unshift(this.topSpacer);
+				this.invalidate();
+			}
+		} else if (this.children.includes(this.topSpacer)) {
+			this.removeChild(this.topSpacer);
+		}
+	}
+
+	getSummaryInfo(): ToolExecutionSummaryInfo {
+		return {
+			toolName: this.toolName,
+			toolCallId: this.toolCallId,
+			args: this.args,
+			cwd: this.cwd,
+			executionStarted: this.executionStarted,
+			argsComplete: this.argsComplete,
+			isPartial: this.isPartial,
+			hasResult: this.result !== undefined,
+			isError: this.result?.isError ?? false,
+			durationMs: this.isPartial ? undefined : this.result?.durationMs,
+			resultText: this.getTextOutput(),
+			details: this.result?.details,
+		};
 	}
 
 	setExpanded(expanded: boolean): void {
@@ -259,7 +316,7 @@ export class ToolExecutionComponent extends Container {
 
 			const lines: string[] = [];
 			if (contentLines.length > 0) {
-				lines.push("");
+				if (this.showTopSpacer) lines.push("");
 				// Append in a loop: spreading hundreds of thousands of wrapped lines exceeds V8's argument limit.
 				for (const line of contentLines) lines.push(line);
 			}
@@ -281,10 +338,11 @@ export class ToolExecutionComponent extends Container {
 
 	override handleMouse(event: TuiMouseEvent): ReturnType<Container["handleMouse"]> {
 		if (!this.hasRendererDefinition() || this.getRenderShell() !== "self") return super.handleMouse(event);
-		if (event.y <= 0 || event.y > this.selfRenderHeight) return undefined;
+		const offset = this.showTopSpacer ? 1 : 0;
+		if (event.y < offset || event.y >= offset + this.selfRenderHeight) return undefined;
 		return this.selfRenderContainer.handleMouse({
 			...event,
-			y: event.y - 1,
+			y: event.y - offset,
 			height: this.selfRenderHeight,
 		});
 	}

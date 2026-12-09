@@ -1,3 +1,4 @@
+import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { describe, expect, test } from "vitest";
 import {
 	buildDeepSeekLocalModel,
@@ -10,6 +11,7 @@ import {
 	deepSeekInferenceUrl,
 	normalizeDeepSeekServerUrl,
 	parseDeepSeekEndpointAddress,
+	pruneStaleToolImages,
 } from "../src/extensions/deepseek-local/index.ts";
 
 describe("deepseek-local provider & client", () => {
@@ -36,6 +38,7 @@ describe("deepseek-local provider & client", () => {
 		expect(model.provider).toBe(DEEPSEEK_LOCAL_PROVIDER_ID);
 		expect(model.id).toBe("deepseek-v4.1-flash");
 		expect(model.contextWindow).toBe(DEFAULT_DEEPSEEK_CONTEXT_WINDOW);
+		expect(model.input).toEqual(["text", "image"]);
 		expect(model.reasoning).toBe(true);
 		expect(model.compat?.requiresReasoningContentOnAssistantMessages).toBe(true);
 		expect(model.compat?.thinkingFormat).toBe("deepseek");
@@ -74,5 +77,51 @@ describe("deepseek-local provider & client", () => {
 			signal: AbortSignal.timeout(5_000),
 		});
 		expect(resolved?.auth.baseUrl).toBe("http://192.168.50.176:8000/v1");
+	});
+
+	test("prunes stale tool-result images from earlier turns and caps active-turn screenshots", () => {
+		const imgResult = (id: string, label: string): AgentMessage => ({
+			role: "toolResult",
+			toolCallId: id,
+			toolName: "read",
+			content: [
+				{ type: "text", text: `Read ${label}` },
+				{ type: "image", data: `base64-${label}`, mimeType: "image/png" },
+			],
+			isError: false,
+			timestamp: 1,
+		});
+		const userMsg = (text: string): AgentMessage => ({
+			role: "user",
+			content: [{ type: "text", text }],
+			timestamp: 1,
+		});
+
+		// Within cap in the active turn -> returns undefined (no allocation).
+		const small: AgentMessage[] = [userMsg("check page"), imgResult("c1", "a.png"), imgResult("c2", "b.png")];
+		expect(pruneStaleToolImages(small, 2)).toBeUndefined();
+
+		// Earlier user turn screenshots are stripped; active turn keeps only the newest 2.
+		const messages: AgentMessage[] = [
+			userMsg("turn 1"),
+			imgResult("c1", "old-1.png"),
+			imgResult("c2", "old-2.png"),
+			userMsg("turn 2"),
+			imgResult("c3", "active-1.png"),
+			imgResult("c4", "active-2.png"),
+			imgResult("c5", "active-3.png"),
+		];
+		const pruned = pruneStaleToolImages(messages, 2);
+		expect(pruned).toBeDefined();
+		if (!pruned) return;
+
+		const hasImage = (m: AgentMessage) => m.role === "toolResult" && m.content.some((part) => part.type === "image");
+		expect(hasImage(pruned[1]!)).toBe(false);
+		expect(hasImage(pruned[2]!)).toBe(false);
+		expect(hasImage(pruned[4]!)).toBe(false);
+		expect(hasImage(pruned[5]!)).toBe(true);
+		expect(hasImage(pruned[6]!)).toBe(true);
+		// Original messages are untouched.
+		expect(hasImage(messages[1]!)).toBe(true);
 	});
 });

@@ -194,6 +194,7 @@ import {
 import { ThemedText } from "./components/themed-text.ts";
 import { ThinkingSelectorComponent } from "./components/thinking-selector.ts";
 import { ToolExecutionComponent } from "./components/tool-execution.ts";
+import { ToolGroupComponent } from "./components/tool-group.ts";
 import { TreeSelectorComponent } from "./components/tree-selector.ts";
 import { TrustSelectorComponent } from "./components/trust-selector.ts";
 import { UserMessageComponent } from "./components/user-message.ts";
@@ -637,6 +638,7 @@ export class InteractiveMode {
 
 	// Tool execution tracking: toolCallId -> component
 	private pendingTools = new Map<string, ToolExecutionComponent>();
+	private activeToolGroup: ToolGroupComponent | undefined = undefined;
 
 	// Tool output expansion state
 	private toolOutputExpanded = false;
@@ -3754,6 +3756,7 @@ export class InteractiveMode {
 					this.updatePendingMessagesDisplay();
 					this.ui.requestRender();
 				} else if (event.message.role === "assistant") {
+					this.activeToolGroup = undefined;
 					this.streamingComponent = new AssistantMessageComponent(
 						undefined,
 						this.hideThinkingBlock,
@@ -3791,7 +3794,12 @@ export class InteractiveMode {
 									this.sessionManager.getCwd(),
 								);
 								component.setExpanded(this.toolOutputExpanded);
-								this.chatContainer.addChild(component);
+								if (!this.activeToolGroup) {
+									this.activeToolGroup = new ToolGroupComponent(this.ui, this.outputPad);
+									this.activeToolGroup.setExpanded(this.toolOutputExpanded);
+									this.chatContainer.addChild(this.activeToolGroup);
+								}
+								this.activeToolGroup.addTool(component);
 								this.pendingTools.set(content.id, component);
 							} else {
 								const component = this.pendingTools.get(content.id);
@@ -3870,7 +3878,12 @@ export class InteractiveMode {
 						this.sessionManager.getCwd(),
 					);
 					component.setExpanded(this.toolOutputExpanded);
-					this.chatContainer.addChild(component);
+					if (!this.activeToolGroup) {
+						this.activeToolGroup = new ToolGroupComponent(this.ui, this.outputPad);
+						this.activeToolGroup.setExpanded(this.toolOutputExpanded);
+						this.chatContainer.addChild(this.activeToolGroup);
+					}
+					this.activeToolGroup.addTool(component);
 					this.pendingTools.set(event.toolCallId, component);
 				}
 				component.markExecutionStarted();
@@ -3908,6 +3921,7 @@ export class InteractiveMode {
 					this.streamingComponent = undefined;
 					this.streamingMessage = undefined;
 				}
+				this.activeToolGroup = undefined;
 				this.pendingTools.clear();
 
 				this.ui.requestRender();
@@ -4280,6 +4294,7 @@ export class InteractiveMode {
 		options: { updateFooter?: boolean; populateHistory?: boolean } = {},
 	): void {
 		this.pendingTools.clear();
+		this.activeToolGroup = undefined;
 		const renderedPendingTools = new Map<string, ToolExecutionComponent>();
 		// Cache misses are not persisted, unlike successful cache-warming usage.
 		// Re-derive them and inject them after the assistant messages that paid for them.
@@ -4314,7 +4329,8 @@ export class InteractiveMode {
 					messageId: meta?.id,
 					timestamp: meta?.timestamp,
 				});
-				// Render tool call components
+				// Render tool call components grouped per assistant turn
+				let turnToolGroup: ToolGroupComponent | undefined;
 				for (const content of message.content) {
 					if (content.type === "toolCall") {
 						const component = new ToolExecutionComponent(
@@ -4331,7 +4347,12 @@ export class InteractiveMode {
 							this.sessionManager.getCwd(),
 						);
 						component.setExpanded(this.toolOutputExpanded);
-						this.chatContainer.addChild(component);
+						if (!turnToolGroup) {
+							turnToolGroup = new ToolGroupComponent(this.ui, this.outputPad);
+							turnToolGroup.setExpanded(this.toolOutputExpanded);
+							this.chatContainer.addChild(turnToolGroup);
+						}
+						turnToolGroup.addTool(component);
 
 						if (message.stopReason === "aborted" || message.stopReason === "error") {
 							let errorMessage: string;
@@ -5294,7 +5315,7 @@ export class InteractiveMode {
 					onShowImagesChange: (enabled) => {
 						this.settingsManager.setShowImages(enabled);
 						for (const child of this.chatContainer.children) {
-							if (child instanceof ToolExecutionComponent) {
+							if (child instanceof ToolExecutionComponent || child instanceof ToolGroupComponent) {
 								child.setShowImages(enabled);
 							}
 						}
@@ -5302,7 +5323,7 @@ export class InteractiveMode {
 					onImageWidthCellsChange: (width) => {
 						this.settingsManager.setImageWidthCells(width);
 						for (const child of this.chatContainer.children) {
-							if (child instanceof ToolExecutionComponent) {
+							if (child instanceof ToolExecutionComponent || child instanceof ToolGroupComponent) {
 								child.setImageWidthCells(width);
 							}
 						}
