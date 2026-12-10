@@ -65,8 +65,13 @@ const SwarmWorkerSpecSchema = Type.Object({
 	workspaceMode: Type.Optional(WorkspaceEnum),
 	isolation: Type.Optional(IsolationEnum),
 	networkPolicy: Type.Optional(NetworkEnum),
-	provider: Type.Optional(Type.String()),
-	model: Type.Optional(Type.String()),
+	provider: Type.Optional(
+		Type.String({
+			description:
+				"Provider ID override (default: deepseek-local). Workers do not see providers from the coordinator's models.json, so do not pass the coordinator's own provider.",
+		}),
+	),
+	model: Type.Optional(Type.String({ description: "Model ID override (default: deepseek-v4.1-flash)" })),
 	maxTurns: Type.Optional(Type.Number()),
 });
 

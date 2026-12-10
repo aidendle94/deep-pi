@@ -102,6 +102,25 @@ export class InferenceSlotScheduler {
 		});
 	}
 
+	/**
+	 * Acquire a slot while `boot` (the worker process start) runs, so the worker is warm on grant.
+	 * If either fails, the slot is handed back whenever it is granted: a worker that never booted
+	 * must not keep a slot, or the scheduler fills up with slots nobody can release.
+	 */
+	async acquireDuring(boot: Promise<void>, signal?: AbortSignal): Promise<SlotLease> {
+		const slot = this.acquire(signal);
+		try {
+			const [lease] = await Promise.all([slot, boot]);
+			return lease;
+		} catch (error) {
+			void slot.then(
+				(lease) => lease.release(),
+				() => {},
+			);
+			throw error;
+		}
+	}
+
 	private async grantSlot(signal?: AbortSignal): Promise<SlotLease> {
 		this.activeCount += 1;
 		const slotIndex = ++this.nextSlotId;

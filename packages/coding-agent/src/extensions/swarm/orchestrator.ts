@@ -407,9 +407,14 @@ export class SwarmOrchestrator {
 	> {
 		const run = this.requireRun();
 		if (specs.length === 0) throw new Error("At least one worker spec is required");
-		if (run.workers.size + specs.length > 6) {
+		// A worker that failed or was aborted holds no seat, so the coordinator can replace it.
+		let seated = 0;
+		for (const handle of run.workers.values()) {
+			if (handle.record.status !== "failed" && handle.record.status !== "aborted") seated += 1;
+		}
+		if (seated + specs.length > 6) {
 			throw new Error(
-				`Swarm roster cap exceeded (active/spawned=${run.workers.size}, requested=${specs.length}, max=6). Keep teams small and diverse (N=3-5).`,
+				`Swarm roster cap exceeded (active/spawned=${seated}, requested=${specs.length}, max=6). Keep teams small and diverse (N=3-5).`,
 			);
 		}
 
@@ -567,10 +572,22 @@ export class SwarmOrchestrator {
 		this.notify();
 
 		if (options.wait) {
-			const settled = await this.waitForWorkers(
-				spawned.map((s) => s.workerId),
-				options.signal,
-			);
+			let settled: Awaited<ReturnType<SwarmOrchestrator["waitForWorkers"]>>;
+			try {
+				settled = await this.waitForWorkers(
+					spawned.map((s) => s.workerId),
+					options.signal,
+				);
+			} catch (error) {
+				// A waited spawn owns its workers for the length of the call. When the wait is aborted, or
+				// one worker fails to boot, nobody is left waiting for the rest: stop them, do not leak them.
+				for (const entry of spawned) {
+					run.awaitedAliases.delete(entry.alias);
+					await this.subagents.stopWorker(entry.workerId);
+				}
+				this.notify();
+				throw error;
+			}
 			const byId = new Map(settled.map((r) => [r.workerId, r]));
 			for (const entry of spawned) {
 				run.awaitedAliases.delete(entry.alias);

@@ -106,6 +106,25 @@ function makeWorkerId(profileName: string): string {
 	return `${clean}-${suffix}`;
 }
 
+/**
+ * Pick a worker's provider and model: explicit override > profile > DeepSeek V4.1 local default.
+ * The parent's provider is never inherited: a worker runs with its own agent dir, so it does not see
+ * the parent's `models.json` providers or credentials. The parent's model is reused only when it is
+ * on the provider the worker ends up with.
+ */
+export function resolveWorkerModel(
+	request: Pick<RunWorkerRequest, "provider" | "model">,
+	profile: Pick<AgentProfile, "provider" | "model">,
+	parentModel: { provider: string; id: string } | undefined,
+): { provider: string; modelId: string } {
+	const provider = request.provider ?? profile.provider ?? DEEPSEEK_LOCAL_PROVIDER_ID;
+	const modelId =
+		request.model ??
+		profile.model ??
+		(parentModel?.provider === provider ? parentModel.id : DEFAULT_DEEPSEEK_MODEL_ID);
+	return { provider, modelId };
+}
+
 export class SubagentManager {
 	readonly pi: ExtensionAPI;
 	readonly scheduler: InferenceSlotScheduler;
@@ -180,12 +199,7 @@ export class SubagentManager {
 		const isolation: IsolationTier = request.isolation ?? resolveDefaultIsolationTier();
 		const networkPolicy: NetworkPolicy = request.networkPolicy ?? profile.networkPolicy ?? "inference-only";
 
-		// Resolve provider/model: explicit override > profile > parent session model > DeepSeek V4.1 local default
-		const provider = request.provider ?? profile.provider ?? ctx.model?.provider ?? DEEPSEEK_LOCAL_PROVIDER_ID;
-		const modelId =
-			request.model ??
-			profile.model ??
-			(provider === ctx.model?.provider && ctx.model?.id ? ctx.model.id : DEFAULT_DEEPSEEK_MODEL_ID);
+		const { provider, modelId } = resolveWorkerModel(request, profile, ctx.model);
 		const thinkingLevel: ThinkingLevel =
 			request.thinkingLevel ?? profile.thinkingLevel ?? (profile.readOnly ? "off" : "high");
 
@@ -272,8 +286,7 @@ export class SubagentManager {
 		let lease: Awaited<ReturnType<InferenceSlotScheduler["acquire"]>> | undefined;
 		try {
 			// Overlap RPC process boot with APC prefix stagger / slot acquisition so the worker is warm on grant.
-			const [acquired] = await Promise.all([this.scheduler.acquire(signal), record.worker.start()]);
-			lease = acquired;
+			lease = await this.scheduler.acquireDuring(record.worker.start(), signal);
 			const result = await record.worker.runPrompt(request.task, {
 				signal,
 				worktreePath: record.workspace.worktreePath,
@@ -358,8 +371,7 @@ export class SubagentManager {
 		const runPromise = (async (): Promise<WorkerRunResult> => {
 			let lease: Awaited<ReturnType<InferenceSlotScheduler["acquire"]>> | undefined;
 			try {
-				const [acquired] = await Promise.all([this.scheduler.acquire(), record.worker.start()]);
-				lease = acquired;
+				lease = await this.scheduler.acquireDuring(record.worker.start());
 				const result = await record.worker.runPrompt(request.task, {
 					worktreePath: record.workspace.worktreePath,
 					worktreeBranch: record.workspace.branchName,

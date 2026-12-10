@@ -19,6 +19,9 @@
 - Fixed codemode's `searchTools(query, { namespace })` ranking by the namespace's own description and instructions, which every tool in it shares, so a word of the namespace matched all its tools
 - Fixed every request failing when an MCP tool with `direct` exposure has a parameter name providers reject (`$vectorSearch`); such a tool is reached from codemode instead, and `/mcp` problems say so
 - Fixed the llama.cpp model list staying empty when the server is configured only through `LLAMA_BASE_URL` (and `LLAMA_API_KEY`): the catalog refresh at startup and after `/login` read only a stored `/login` credential, so models appeared only after `/llama` and were gone again after a restart ([#12096](https://github.com/earendil-works/pi/issues/12096))
+- Fixed swarm and subagent workers hanging forever after an earlier worker failed to boot: the failed worker kept its inference slot, so later workers booted but never received their prompt
+- Fixed subagent and swarm workers inheriting the parent session's provider, which they cannot load from their isolated agent directory; they now default to `deepseek-local`
+- Fixed an aborted or failed waited `swarm_spawn` leaving its workers running, and failed or aborted swarm workers counting against the six-worker roster cap
 
 ## [1.8.0] - 2026-12-03
 

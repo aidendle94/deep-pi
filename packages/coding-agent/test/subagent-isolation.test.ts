@@ -15,6 +15,7 @@ import {
 	isSeatbeltAvailable,
 	mergeWorkerWorktree,
 	prepareWorkerWorkspace,
+	resolveWorkerModel,
 	scrubWorkerEnv,
 } from "../src/extensions/subagent/index.ts";
 
@@ -203,6 +204,67 @@ describe("subagent isolation, workspace, scheduler, and budgets", () => {
 		l2.release();
 		l3.release();
 		expect(scheduler.active).toBe(0);
+	});
+
+	test("InferenceSlotScheduler hands the slot back when the worker fails to boot", async () => {
+		const scheduler = new InferenceSlotScheduler({ maxConcurrent: 2, prefillStaggerMs: 0 });
+		const bootFailure = new Error("Worker exited (code=1, signal=none)");
+
+		// Free slot: granted at once, then the boot fails.
+		await expect(scheduler.acquireDuring(Promise.reject(bootFailure))).rejects.toBe(bootFailure);
+		await new Promise((r) => setTimeout(r, 0));
+		expect(scheduler.active).toBe(0);
+
+		// Full scheduler: the boot fails while the worker is still queued; the slot is released once granted.
+		const l1 = await scheduler.acquire();
+		const l2 = await scheduler.acquire();
+		await expect(scheduler.acquireDuring(Promise.reject(bootFailure))).rejects.toBe(bootFailure);
+		expect(scheduler.queued).toBe(1);
+		l1.release();
+		await new Promise((r) => setTimeout(r, 0));
+		expect(scheduler.queued).toBe(0);
+		expect(scheduler.active).toBe(1);
+		l2.release();
+		expect(scheduler.active).toBe(0);
+
+		// A boot that succeeds keeps its slot until released.
+		const lease = await scheduler.acquireDuring(Promise.resolve());
+		expect(scheduler.active).toBe(1);
+		lease.release();
+		expect(scheduler.active).toBe(0);
+	});
+
+	test("resolveWorkerModel never hands a worker the parent's provider", () => {
+		const parent = { provider: "dgx3", id: "inkling-2-small" };
+
+		// A provider from the parent's models.json is unknown inside the worker: fall back to the local default.
+		expect(resolveWorkerModel({}, {}, parent)).toEqual({
+			provider: "deepseek-local",
+			modelId: "deepseek-v4.1-flash",
+		});
+		expect(resolveWorkerModel({}, {}, undefined)).toEqual({
+			provider: "deepseek-local",
+			modelId: "deepseek-v4.1-flash",
+		});
+
+		// The parent's model is reused when it is on the worker's provider.
+		expect(resolveWorkerModel({}, {}, { provider: "deepseek-local", id: "deepseek-v4.1-pro" })).toEqual({
+			provider: "deepseek-local",
+			modelId: "deepseek-v4.1-pro",
+		});
+
+		// Explicit override beats the profile, which beats the default.
+		expect(resolveWorkerModel({}, { provider: "p-profile", model: "m-profile" }, parent)).toEqual({
+			provider: "p-profile",
+			modelId: "m-profile",
+		});
+		expect(
+			resolveWorkerModel(
+				{ provider: "p-req", model: "m-req" },
+				{ provider: "p-profile", model: "m-profile" },
+				parent,
+			),
+		).toEqual({ provider: "p-req", modelId: "m-req" });
 	});
 
 	test("checkWorkerBudget catches turns, tokens, context ceiling, and timeout", () => {

@@ -27,6 +27,7 @@ export {
 	getSharedSubagentManager,
 	type ManagedWorkerRecord,
 	type RunWorkerRequest,
+	resolveWorkerModel,
 	SubagentManager,
 } from "./manager.ts";
 export { BUILTIN_AGENT_PROFILES, discoverAgentProfiles } from "./profiles.ts";
